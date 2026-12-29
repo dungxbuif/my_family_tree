@@ -22,7 +22,8 @@ export default function RootSelector({
       }}
       placeholder="Chọn người..."
       label="Gốc hiển thị"
-      className="w-full sm:w-72"
+      compact={true}
+      className="min-w-0 flex-1 md:flex-none md:w-72"
     />
   );
 }

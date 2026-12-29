@@ -208,6 +208,16 @@ export function familyPeople(
           ).rows,
       ),
     detail: (id: string) =>
-      access(false, (client, role) => personDetail(client, treeId, id, role, true)),
+      access(false, (client, role) => personDetail(client, treeId, id, role, true, undefined, actor)),
+    setSelfPerson: (personId: string | null) =>
+      access(false, async (client) => {
+        if (personId !== null) {
+          await requirePerson(client, treeId, personId);
+        }
+        await client.query(
+          "UPDATE tree_memberships SET self_person_id=$3 WHERE tree_id=$1 AND user_id=$2",
+          [treeId, actor, personId],
+        );
+      }),
   };
 }

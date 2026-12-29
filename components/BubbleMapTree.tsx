@@ -3,7 +3,8 @@
 import { Person, Relationship } from "@/types";
 import { buildAdjacencyLists, getFilteredTreeData } from "@/utils/treeHelpers";
 import * as d3 from "d3";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Crosshair, ZoomIn, ZoomOut } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMemberListView } from "@/context/MemberListContext";
 import { AVATAR_VERSION } from "./DefaultAvatar";
 
@@ -36,12 +37,35 @@ export default function BubbleMapTree({
 }: BubbleMapTreeProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const zoomBehaviorRef = useRef<d3.ZoomBehavior<SVGSVGElement, unknown> | null>(null);
   const [error, setError] = useState<Error | null>(null);
   const { focusCreatedPerson, setMemberModalId } = useMemberListView();
   const showDetail = useRef(setMemberModalId);
   useEffect(() => {
     showDetail.current = setMemberModalId;
   }, [setMemberModalId]);
+
+  const handleZoomIn = useCallback(() => {
+    if (!svgRef.current || !zoomBehaviorRef.current) return;
+    d3.select(svgRef.current).transition().duration(200).call(zoomBehaviorRef.current.scaleBy, 1.25);
+  }, []);
+
+  const handleZoomOut = useCallback(() => {
+    if (!svgRef.current || !zoomBehaviorRef.current) return;
+    d3.select(svgRef.current).transition().duration(200).call(zoomBehaviorRef.current.scaleBy, 0.8);
+  }, []);
+
+  const handleResetView = useCallback(() => {
+    if (!svgRef.current || !containerRef.current || !zoomBehaviorRef.current) return;
+    const width = containerRef.current.clientWidth || 360;
+    const height = containerRef.current.clientHeight || 420;
+    const initialScale = width < 640 ? 0.72 : 1;
+    const transform = d3.zoomIdentity
+      .translate(width / 2, height / 2)
+      .scale(initialScale)
+      .translate(-width / 2, -height / 2);
+    d3.select(svgRef.current).transition().duration(250).call(zoomBehaviorRef.current.transform, transform);
+  }, []);
 
   const adj = useMemo(
     () => buildAdjacencyLists(relationships, personsMap),
@@ -116,8 +140,8 @@ export default function BubbleMapTree({
     if (!svgRef.current || !containerRef.current) return;
 
     try {
-      const width = containerRef.current.clientWidth;
-      const height = containerRef.current.clientHeight;
+      const width = Math.max(containerRef.current.clientWidth, 320);
+      const height = Math.max(containerRef.current.clientHeight, 380);
 
       // Pin root nodes to the center
       const rootNodes = nodes.filter((n) => n.isRoot);
@@ -159,25 +183,29 @@ export default function BubbleMapTree({
       // Zoom setup
       const zoom = d3
         .zoom<SVGSVGElement, unknown>()
-        .scaleExtent([0.1, 4])
+        .scaleExtent([0.2, 4])
         .on("zoom", (event) => {
           g.attr("transform", event.transform);
         });
+      zoomBehaviorRef.current = zoom;
       svg.call(
         zoom as unknown as (
           selection: d3.Selection<SVGSVGElement, unknown, null, undefined>,
         ) => void,
       );
 
-      // Initial center transform
+      // Initial center + gentle mobile fit transform
+      const initialScale = width < 640 ? 0.72 : 1;
+      const initialTransform = d3.zoomIdentity
+        .translate(width / 2, height / 2)
+        .scale(initialScale)
+        .translate(-width / 2, -height / 2);
       svg.call(
-        zoom.translateTo as unknown as (
+        zoom.transform as unknown as (
           selection: d3.Selection<SVGSVGElement, unknown, null, undefined>,
-          x: number,
-          y: number,
+          transform: d3.ZoomTransform,
         ) => void,
-        width / 2,
-        height / 2,
+        initialTransform,
       );
 
       // Force simulation
@@ -358,14 +386,39 @@ export default function BubbleMapTree({
   }
 
   return (
-    <div className="relative h-full min-h-0 w-full overflow-hidden rounded-2xl border border-stone-200/60 bg-stone-50 shadow-inner">
-      <div
-        id="tree-toolbar-portal"
-        className="absolute top-4 left-4 z-50"
-      ></div>
-
+    <div className="relative h-[calc(100dvh-var(--mobile-nav-height)-var(--safe-bottom)-6.75rem)] min-h-[380px] w-full overflow-hidden bg-stone-50 md:h-[calc(100dvh-13rem)] md:rounded-2xl md:border md:border-stone-200/60 md:shadow-inner">
       <div ref={containerRef} className="w-full h-full">
-        <svg ref={svgRef} className="w-full h-full block" />
+        <svg ref={svgRef} className="w-full h-full block touch-none" />
+      </div>
+
+      {/* Floating Zoom & Recenter Controls */}
+      <div className="absolute bottom-3 right-3 z-20 flex items-center gap-1.5">
+        <div className="flex min-h-11 items-center overflow-hidden rounded-full border border-border bg-surface shadow-soft">
+          <button
+            type="button"
+            onClick={handleZoomOut}
+            aria-label="Thu nhỏ bong bóng"
+            className="flex min-h-11 min-w-11 items-center justify-center text-stone-700 hover:bg-stone-100"
+          >
+            <ZoomOut className="size-4" />
+          </button>
+          <button
+            type="button"
+            onClick={handleZoomIn}
+            aria-label="Phóng to bong bóng"
+            className="flex min-h-11 min-w-11 items-center justify-center border-l border-border text-stone-700 hover:bg-stone-100"
+          >
+            <ZoomIn className="size-4" />
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={handleResetView}
+          aria-label="Căn giữa bong bóng"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-full border border-border bg-surface text-primary shadow-soft hover:bg-primary-soft"
+        >
+          <Crosshair className="size-4" />
+        </button>
       </div>
     </div>
   );

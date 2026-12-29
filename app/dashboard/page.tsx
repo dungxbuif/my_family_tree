@@ -29,7 +29,7 @@ export default async function DashboardLaunchpad() {
   const greetingName = displayName.charAt(0).toUpperCase() + displayName.slice(1);
 
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 pb-28 pt-4 sm:px-6 md:pb-10 lg:px-8">
+    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 pb-6 pt-3 sm:px-6 md:gap-6 md:pb-10 md:pt-4 lg:px-8">
       <HeritageBanner title={`Chào mừng, ${greetingName}`} subtitle="Quản lý gia phả dòng họ của bạn" />
 
       <section className="grid grid-cols-2 gap-3">
@@ -80,7 +80,11 @@ export default async function DashboardLaunchpad() {
                   day={String(date.getDate()).padStart(2, "0")}
                   month={`Thg ${date.getMonth() + 1}`}
                   title={`${event.type === "birthday" ? "Sinh nhật" : event.type === "death_anniversary" ? "Giỗ" : ""} ${event.personName}`.trim()}
-                  subtitle={date.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+                  subtitle={
+                    event.calendarType === "lunar"
+                      ? `${event.eventDateLabel} · ${date.toLocaleDateString("vi-VN", { weekday: "short", day: "numeric", month: "numeric", year: "numeric" })}`
+                      : date.toLocaleDateString("vi-VN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+                  }
                   countdown={event.daysUntil === 0 ? "Hôm nay" : `Còn ${event.daysUntil} ngày`}
                 />
               );

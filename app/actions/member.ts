@@ -45,3 +45,10 @@ export async function deleteMemberProfile(id: string, treeId: string) {
   if (result.error) return result;
   redirect("/dashboard/members?view=list");
 }
+
+export async function setMyTreePerson(personId: string | null, treeId: string) {
+  return changePeople(async () => {
+    await (await currentPeople(treeId)).setSelfPerson(personId);
+    return {};
+  });
+}

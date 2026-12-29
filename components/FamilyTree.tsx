@@ -10,7 +10,7 @@ import React, {
 
 import { usePanZoom } from "@/hooks/usePanZoom";
 import { Person, Relationship } from "@/types";
-import { Minus, Plus } from "lucide-react";
+import { Crosshair, Minus, Plus, Search, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useMemberListView } from "@/context/MemberListContext";
 import FamilyNodeCard from "./FamilyNodeCard";
 import TreeToolbar from "./TreeToolbar";
@@ -44,11 +44,17 @@ export default function FamilyTree({
   const [autoCollapseLevel, setAutoCollapseLevel] = useState(
     DEFAULT_AUTO_COLLAPSE_LEVEL,
   );
+  const [showTreeSearch, setShowTreeSearch] = useState(false);
+  const [treeSearchQuery, setTreeSearchQuery] = useState("");
+  const [highlightedPersonId, setHighlightedPersonId] = useState<string | null>(
+    null,
+  );
 
-  const { showAvatar, focusCreatedPerson } = useMemberListView();
+  const { showAvatar, focusCreatedPerson, setRootId } = useMemberListView();
 
   const {
     scale,
+    setScale,
     isPressed,
     isDragging,
     handlers: {
@@ -80,6 +86,28 @@ export default function FamilyTree({
       el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
     }
   }, []);
+
+  const fitAndCenterTree = useCallback(() => {
+    if (!containerRef.current) return;
+    const el = containerRef.current;
+    const inner = el.querySelector("#export-container") as HTMLElement | null;
+    if (inner && typeof window !== "undefined" && window.innerWidth < 768) {
+      const naturalWidth = inner.scrollWidth;
+      const availableWidth = el.clientWidth - 16;
+      if (naturalWidth > availableWidth && availableWidth > 0) {
+        const fitted = Math.max(
+          0.7,
+          Math.min(1, Number((availableWidth / naturalWidth).toFixed(2))),
+        );
+        setScale(fitted);
+      } else {
+        setScale(1);
+      }
+    }
+    requestAnimationFrame(() => {
+      requestAnimationFrame(centerTree);
+    });
+  }, [centerTree, setScale]);
 
   useEffect(() => {
     const equalizeHeights = () => {
@@ -187,10 +215,10 @@ export default function FamilyTree({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCollapsedNodes(autoCollapsed);
 
-    // Double rAF: wait for React to re-render with collapsed state, then center
+    // Double rAF: wait for React to re-render with collapsed state, then fit & center
     const raf = requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        centerTree();
+        fitAndCenterTree();
         const id = roots[0]?.id;
         if (id) {
           const node = containerRef.current?.querySelector<HTMLButtonElement>(`button[data-person-id="${id}"]`);
@@ -215,6 +243,108 @@ export default function FamilyTree({
   }, []);
 
   const handleCenter = centerTree;
+
+  const searchCandidates = useMemo(() => {
+    const q = treeSearchQuery.trim().toLowerCase();
+    const list = Array.from(personsMap.values());
+    if (!q) return list.slice(0, 8);
+    return list
+      .filter((p) =>
+        `${p.full_name} ${p.other_names ?? ""} ${p.birth_year ?? ""}`
+          .toLowerCase()
+          .includes(q),
+      )
+      .slice(0, 12);
+  }, [personsMap, treeSearchQuery]);
+
+  const scrollToPersonNode = useCallback((personId: string) => {
+    if (!containerRef.current) return;
+    const el = containerRef.current;
+    const target = el.querySelector(
+      `[data-person-id="${personId}"]`,
+    ) as HTMLElement | null;
+    if (!target) return;
+    const targetRect = target.getBoundingClientRect();
+    const containerRect = el.getBoundingClientRect();
+    const nextLeft =
+      el.scrollLeft +
+      (targetRect.left + targetRect.width / 2) -
+      (containerRect.left + containerRect.width / 2);
+    const nextTop =
+      el.scrollTop +
+      (targetRect.top + targetRect.height / 2) -
+      (containerRect.top + containerRect.height / 2);
+    el.scrollTo({
+      left: Math.max(0, nextLeft),
+      top: Math.max(0, nextTop),
+      behavior: "smooth",
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!highlightedPersonId) return;
+    const raf = requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        scrollToPersonNode(highlightedPersonId);
+      });
+    });
+    const timer = window.setTimeout(() => {
+      setHighlightedPersonId((curr) =>
+        curr === highlightedPersonId ? null : curr,
+      );
+    }, 4500);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+  }, [highlightedPersonId, scrollToPersonNode]);
+
+  const focusPersonOnTree = useCallback(
+    (targetId: string) => {
+      const findAncestorPath = (
+        currId: string,
+        visited: Set<string>,
+      ): string[] | null => {
+        if (visited.has(currId)) return null;
+        visited.add(currId);
+        const data = getTreeData(currId);
+        if (!data.person) return null;
+        if (
+          currId === targetId ||
+          data.spouses.some((s) => s.person.id === targetId)
+        ) {
+          return [currId];
+        }
+        for (const child of data.children) {
+          const sub = findAncestorPath(child.id, new Set(visited));
+          if (sub) return [currId, ...sub];
+        }
+        return null;
+      };
+
+      let path: string[] | null = null;
+      for (const r of roots) {
+        path = findAncestorPath(r.id, new Set());
+        if (path) break;
+      }
+
+      if (path) {
+        setCollapsedNodes((prev) => {
+          const next = new Set(prev);
+          path!.forEach((id) => next.delete(id));
+          return next;
+        });
+      } else {
+        setRootId(targetId);
+      }
+
+      setHighlightedPersonId(targetId);
+      setShowTreeSearch(false);
+      setTreeSearchQuery("");
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [roots, adj, personsMap, setRootId],
+  );
 
   // Recursive function for rendering nodes
   // Tracks visited IDs to prevent infinite loops from circular relationships
@@ -242,7 +372,11 @@ export default function FamilyTree({
           <div
             className={`flex relative z-10 items-stretch h-full${showAvatar ? " bg-white rounded-2xl shadow-md border border-stone-200/80 transition-opacity" : ""}`}
           >
-            <FamilyNodeCard person={data.person} level={level} />
+            <FamilyNodeCard
+              person={data.person}
+              level={level}
+              isHighlighted={highlightedPersonId === data.person.id}
+            />
 
             {data.spouses.length > 0 &&
               data.spouses.map((spouseData, idx) => (
@@ -254,36 +388,34 @@ export default function FamilyTree({
                     role={spouseData.person.gender === "male" ? "Chồng" : "Vợ"}
                     note={spouseData.note}
                     level={level}
+                    isHighlighted={highlightedPersonId === spouseData.person.id}
                   />
                 </div>
               ))}
 
-            {/* Expand/Collapse Toggle – centered on the row */}
+            {/* Expand/Collapse Toggle – centered cleanly below the card row */}
             {!hideExpandButtons && hasChildren && (
-              <div
-                role="button"
-                tabIndex={0}
+              <button
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   e.preventDefault();
                   toggleCollapse(personId);
                 }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.stopPropagation();
-                    e.preventDefault();
-                    toggleCollapse(personId);
-                  }
-                }}
-                className="absolute -bottom-5 left-1/2 z-100 flex min-h-11 min-w-11 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border border-stone-200/80 bg-white text-stone-500 shadow-md transition-colors hover:border-amber-300 hover:text-amber-600"
+                aria-label={
+                  isCollapsed
+                    ? `Mở rộng nhánh ${data.person.full_name}`
+                    : `Thu gọn nhánh ${data.person.full_name}`
+                }
+                className="absolute -bottom-3.5 left-1/2 z-30 flex size-7 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border border-stone-300 bg-surface text-stone-600 shadow-sm transition-colors hover:border-amber-400 hover:text-amber-700 after:content-[''] after:absolute after:-inset-2"
                 title={isCollapsed ? "Mở rộng" : "Thu gọn"}
               >
                 {isCollapsed ? (
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="size-3.5" aria-hidden="true" />
                 ) : (
-                  <Minus className="w-3.5 h-3.5" />
+                  <Minus className="size-3.5" aria-hidden="true" />
                 )}
-              </div>
+              </button>
             )}
           </div>
         </div>
@@ -310,7 +442,7 @@ export default function FamilyTree({
     );
 
   return (
-    <div className="relative flex h-[calc(100dvh-10.5rem)] min-h-0 w-full flex-1 flex-col">
+    <div className="relative flex h-[calc(100dvh-var(--mobile-nav-height)-var(--safe-bottom)-6.75rem)] min-h-[380px] w-full flex-1 flex-col md:h-[calc(100dvh-13rem)]">
       <TreeToolbar
         scale={scale}
         handleZoomIn={handleZoomIn}
@@ -436,7 +568,7 @@ export default function FamilyTree({
       */}
         <div
           id="export-container"
-          className={`mx-auto w-max min-w-full p-6 sm:p-8 css-tree transition-all duration-200 ${isDragging ? "opacity-90" : ""}`}
+          className={`mx-auto w-max min-w-full px-3 pt-4 pb-20 sm:p-8 css-tree transition-opacity duration-200 ${isDragging ? "opacity-90" : ""}`}
           style={{
             transform: `scale(${scale})`,
             transformOrigin: "top center",
@@ -450,6 +582,119 @@ export default function FamilyTree({
             ))}
           </ul>
         </div>
+      </div>
+
+      {/* Search-to-Focus Overlay */}
+      {showTreeSearch && (
+        <div className="absolute inset-x-2.5 top-2.5 z-30 sm:left-3 sm:right-auto sm:w-80 rounded-2xl border border-border bg-surface p-2.5 shadow-soft">
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-stone-400" />
+              <input
+                type="text"
+                autoFocus
+                aria-label="Tìm người trên cây gia phả"
+                value={treeSearchQuery}
+                onChange={(e) => setTreeSearchQuery(e.target.value)}
+                placeholder="Nhập tên để bay tới..."
+                className="w-full min-h-11 rounded-xl border border-stone-200 bg-white pl-9 pr-3 text-sm text-stone-900 placeholder-stone-400 outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/20"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setShowTreeSearch(false);
+                setTreeSearchQuery("");
+              }}
+              aria-label="Đóng tìm kiếm trên cây"
+              className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-border bg-neutral text-stone-600 hover:text-stone-900"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+
+          <div className="mt-2 max-h-56 overflow-y-auto divide-y divide-stone-100">
+            {searchCandidates.length > 0 ? (
+              searchCandidates.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => focusPersonOnTree(p.id)}
+                  className="flex min-h-11 w-full items-center justify-between gap-2 px-2.5 py-2 text-left text-sm hover:bg-primary-soft rounded-xl transition-colors"
+                >
+                  <span className="truncate font-semibold text-stone-800">
+                    {p.full_name}
+                  </span>
+                  <span className="shrink-0 text-xs text-stone-500">
+                    {p.generation ? `Đời ${p.generation}` : ""}
+                    {p.birth_year ? ` · ${p.birth_year}` : ""}
+                  </span>
+                </button>
+              ))
+            ) : (
+              <p className="py-4 text-center text-xs text-stone-500">
+                Không tìm thấy thành viên phù hợp.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Floating Search-on-Tree Button */}
+      <div className="pointer-events-auto absolute bottom-3 left-3 z-20">
+        <button
+          type="button"
+          onClick={() => setShowTreeSearch((prev) => !prev)}
+          aria-label="Tìm người trên cây"
+          className={`flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-xs font-semibold shadow-soft transition-colors ${
+            showTreeSearch
+              ? "border-primary bg-primary text-white"
+              : "border-border bg-surface text-primary hover:bg-primary-soft"
+          }`}
+        >
+          <Search className="size-4" aria-hidden="true" />
+          <span>Tìm trên cây</span>
+        </button>
+      </div>
+
+      {/* Mobile Floating Zoom & Center Controls */}
+      <div className="pointer-events-auto absolute bottom-3 right-3 z-20 flex items-center gap-1.5 md:hidden">
+        <div className="flex min-h-11 items-center overflow-hidden rounded-full border border-border bg-surface shadow-soft">
+          <button
+            type="button"
+            onClick={handleZoomOut}
+            aria-label="Thu nhỏ sơ đồ"
+            className="flex min-h-11 min-w-10 items-center justify-center text-stone-700 hover:bg-stone-100 disabled:opacity-40"
+            disabled={scale <= 0.35}
+          >
+            <ZoomOut className="size-4" />
+          </button>
+          <button
+            type="button"
+            onClick={handleResetZoom}
+            aria-label="Đặt lại mức thu phóng"
+            className="min-h-11 min-w-12 border-x border-border px-1.5 text-center text-xs font-semibold text-stone-700 hover:bg-stone-100"
+          >
+            {Math.round(scale * 100)}%
+          </button>
+          <button
+            type="button"
+            onClick={handleZoomIn}
+            aria-label="Phóng to sơ đồ"
+            className="flex min-h-11 min-w-10 items-center justify-center text-stone-700 hover:bg-stone-100 disabled:opacity-40"
+            disabled={scale >= 2}
+          >
+            <ZoomIn className="size-4" />
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={handleCenter}
+          aria-label="Căn giữa sơ đồ"
+          className="flex min-h-11 min-w-11 items-center justify-center rounded-full border border-border bg-surface text-primary shadow-soft hover:bg-primary-soft"
+        >
+          <Crosshair className="size-4" />
+        </button>
       </div>
     </div>
   );

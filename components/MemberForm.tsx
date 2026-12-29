@@ -118,6 +118,12 @@ export default function MemberForm({
   const [generation, setGeneration] = useState<number | "">(
     initialData?.generation || "",
   );
+  const [burialPlace, setBurialPlace] = useState(
+    initialData?.burial_place || "",
+  );
+  const [burialMapUrl, setBurialMapUrl] = useState(
+    initialData?.burial_map_url || "",
+  );
 
   const [avatarUrl, setAvatarUrl] = useState(initialData?.avatar_url || "");
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
@@ -350,6 +356,8 @@ export default function MemberForm({
       formData.append("death_lunar_year", finalDeathLunarYear.toString());
       formData.append("death_lunar_month", finalDeathLunarMonth.toString());
       formData.append("death_lunar_day", finalDeathLunarDay.toString());
+      formData.append("burial_place", isDeceased ? burialPlace.trim() : "");
+      formData.append("burial_map_url", isDeceased ? burialMapUrl.trim() : "");
 
       if (isOwner) {
         formData.set("email", email);
@@ -462,7 +470,7 @@ export default function MemberForm({
               <select
                 value={gender}
                 onChange={(e) => setGender(e.target.value as Gender)}
-                className={`${inputClasses} appearance-none`}
+                className={`${inputClasses} h-[52px] whitespace-nowrap appearance-none pr-11 leading-normal`}
               >
                 <option value="male">Nam</option>
                 <option value="female">Nữ</option>
@@ -763,6 +771,34 @@ export default function MemberForm({
                           onChange={(e) =>
                             handleSolarDeathChange("year", e.target.value)
                           }
+                          className={inputClasses}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Burial Place & Map Link */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-stone-200/70">
+                      <div>
+                        <label className="block text-sm font-semibold text-stone-700 mb-1.5">
+                          Nơi an nghỉ / Mộ phần
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="VD: Nghĩa trang dòng họ, Nam Định..."
+                          value={burialPlace}
+                          onChange={(e) => setBurialPlace(e.target.value)}
+                          className={inputClasses}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-sm font-semibold text-stone-700 mb-1.5">
+                          Google Maps / Tọa độ GPS
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Link Google Maps hoặc 20.0985,106.1628"
+                          value={burialMapUrl}
+                          onChange={(e) => setBurialMapUrl(e.target.value)}
                           className={inputClasses}
                         />
                       </div>

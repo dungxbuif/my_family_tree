@@ -26,6 +26,8 @@ export const textFields = [
   "note",
   "avatar_url",
   "other_names",
+  "burial_place",
+  "burial_map_url",
 ] as const;
 export const numberFields = [
   "birth_year",

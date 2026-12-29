@@ -12,6 +12,8 @@ export async function uploadGalleryItem(fields: FormData) {
       description: formText(fields, "description"),
       eventDate: formText(fields, "eventDate"),
       imageUrl: formText(fields, "imageUrl"),
+      personId: formText(fields, "personId") || null,
+      eventId: formText(fields, "eventId") || null,
     });
     return { id };
   });

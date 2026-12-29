@@ -1,5 +1,11 @@
 import { MouseEvent, TouchEvent, useRef, useState } from "react";
 
+function getTouchDistance(touches: React.TouchList) {
+  const dx = touches[0].clientX - touches[1].clientX;
+  const dy = touches[0].clientY - touches[1].clientY;
+  return Math.hypot(dx, dy);
+}
+
 export function usePanZoom(
   containerRef: React.RefObject<HTMLDivElement | null>,
 ) {
@@ -9,14 +15,13 @@ export function usePanZoom(
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const [scrollStart, setScrollStart] = useState({ left: 0, top: 0 });
   const [scale, setScale] = useState(1);
+  const pinchStartRef = useRef<{ distance: number; scale: number } | null>(null);
 
-  const handleZoomIn = () => setScale((s) => Math.min(s + 0.1, 2));
-  const handleZoomOut = () => setScale((s) => Math.max(s - 0.1, 0.3));
+  const handleZoomIn = () =>
+    setScale((s) => Math.min(Number((s + 0.1).toFixed(2)), 2));
+  const handleZoomOut = () =>
+    setScale((s) => Math.max(Number((s - 0.1).toFixed(2)), 0.35));
   const handleResetZoom = () => setScale(1);
-
-  // Center horizontally on initial render or when dependencies change
-  // We leave it to the consumer to call a similar effect if needed,
-  // or they can pass external triggers here. For simplicity, we just provide the tools.
 
   const handleMouseDown = (e: MouseEvent<HTMLElement>) => {
     setIsPressed(true);
@@ -33,7 +38,6 @@ export function usePanZoom(
   const handleMouseMove = (e: MouseEvent<HTMLElement>) => {
     if (!isPressed || !containerRef.current) return;
 
-    // Only start dragging if moved a bit to allow simple clicks
     const dx = e.pageX - dragStart.x;
     const dy = e.pageY - dragStart.y;
 
@@ -52,10 +56,10 @@ export function usePanZoom(
   const handleMouseUpOrLeave = () => {
     setIsPressed(false);
     setIsDragging(false);
+    pinchStartRef.current = null;
   };
 
   const handleClickCapture = (e: MouseEvent<HTMLElement>) => {
-    // Intercept clicks if we were dragging, prevent links from opening
     if (hasDraggedRef.current) {
       e.stopPropagation();
       e.preventDefault();
@@ -64,6 +68,17 @@ export function usePanZoom(
   };
 
   const handleTouchStart = (e: TouchEvent<HTMLElement>) => {
+    if (e.touches.length === 2) {
+      pinchStartRef.current = {
+        distance: getTouchDistance(e.touches),
+        scale,
+      };
+      setIsPressed(false);
+      hasDraggedRef.current = true;
+      return;
+    }
+
+    pinchStartRef.current = null;
     const touch = e.touches[0];
     if (!touch) return;
     setIsPressed(true);
@@ -78,6 +93,18 @@ export function usePanZoom(
   };
 
   const handleTouchMove = (e: TouchEvent<HTMLElement>) => {
+    if (e.touches.length === 2 && pinchStartRef.current) {
+      e.preventDefault();
+      const currentDist = getTouchDistance(e.touches);
+      if (pinchStartRef.current.distance > 0) {
+        const nextScale =
+          pinchStartRef.current.scale *
+          (currentDist / pinchStartRef.current.distance);
+        setScale(Math.max(0.35, Math.min(2, Number(nextScale.toFixed(2)))));
+      }
+      return;
+    }
+
     const touch = e.touches[0];
     if (!isPressed || !touch || !containerRef.current) return;
     const dx = touch.pageX - dragStart.x;
@@ -95,6 +122,7 @@ export function usePanZoom(
 
   return {
     scale,
+    setScale,
     isPressed,
     isDragging,
     handlers: {

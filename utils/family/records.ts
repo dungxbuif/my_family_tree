@@ -28,6 +28,8 @@ export const personTextFields = [
   "other_names",
   "note",
   "avatar_url",
+  "burial_place",
+  "burial_map_url",
 ] as const;
 export const publicColumns =
   "tree_id," +

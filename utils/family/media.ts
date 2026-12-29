@@ -17,7 +17,15 @@ type Access = <T>(
 ) => Promise<T>;
 export type EventDraft = Pick<
   CustomEventRecord,
-  "name" | "event_date" | "location" | "content"
+  | "name"
+  | "event_date"
+  | "location"
+  | "content"
+  | "calendar_type"
+  | "is_recurring"
+  | "lunar_month"
+  | "lunar_day"
+  | "event_category"
 > & { id?: string };
 export type GalleryDraft = {
   id?: string;
@@ -25,6 +33,8 @@ export type GalleryDraft = {
   description: string;
   eventDate: string;
   imageUrl: string;
+  personId?: string | null;
+  eventId?: string | null;
 };
 const missing = () =>
   new FamilyDataError("Không tìm thấy mục này trong cây gia phả.", {
@@ -74,7 +84,7 @@ export function familyMedia(actor: string, tree: string, access: Access) {
       access(false, (client) =>
         readRows<CustomEventRecord>(
           client,
-          "SELECT id,name,content,event_date::text,location,created_by FROM custom_events WHERE tree_id=$1 ORDER BY event_date,id LIMIT $2 OFFSET $3",
+          "SELECT id,name,content,event_date::text,calendar_type,is_recurring,lunar_month,lunar_day,event_category,location,created_by FROM custom_events WHERE tree_id=$1 ORDER BY event_date,id LIMIT $2 OFFSET $3",
           [tree, page?.limit ?? null, page?.offset ?? 0],
           ["name", "content", "location"],
           page?.maxBytes,
@@ -83,7 +93,7 @@ export function familyMedia(actor: string, tree: string, access: Access) {
     event: (id: string) =>
       access(false, async (client) => {
         const { rows } = await client.query<CustomEventRecord>(
-          "SELECT name,content,event_date::text,location FROM custom_events WHERE tree_id=$1 AND id=$2",
+          "SELECT name,content,event_date::text,calendar_type,is_recurring,lunar_month,lunar_day,event_category,location FROM custom_events WHERE tree_id=$1 AND id=$2",
           [tree, id],
         );
         if (!rows.length) throw missing();
@@ -93,21 +103,47 @@ export function familyMedia(actor: string, tree: string, access: Access) {
       access(true, async (client) => {
         if (!draft.name?.trim() || !/^\d{4}-\d\d-\d\d$/.test(draft.event_date))
           throw new FamilyDataError("Vui lòng nhập tên và ngày sự kiện.");
+        const calendarType = draft.calendar_type === "lunar" ? "lunar" : "solar";
+        const isRecurring = Boolean(draft.is_recurring);
+        const lunarMonth =
+          calendarType === "lunar" && draft.lunar_month
+            ? Math.max(1, Math.min(12, Math.trunc(draft.lunar_month)))
+            : null;
+        const lunarDay =
+          calendarType === "lunar" && draft.lunar_day
+            ? Math.max(1, Math.min(30, Math.trunc(draft.lunar_day)))
+            : null;
+        const validCategories = new Set([
+          "gio_chap",
+          "ky_niem",
+          "hop_ho",
+          "le_tet",
+          "other",
+        ]);
+        const eventCategory =
+          draft.event_category && validCategories.has(draft.event_category)
+            ? draft.event_category
+            : "other";
         const values = [
           tree,
           draft.name.trim(),
           draft.event_date,
           draft.location || null,
           draft.content || null,
+          calendarType,
+          isRecurring,
+          lunarMonth,
+          lunarDay,
+          eventCategory,
         ];
         if (draft.id !== undefined && !uuid.test(draft.id)) throw missing();
         const result = draft.id
           ? await client.query(
-              "UPDATE custom_events SET name=$2,event_date=$3,location=$4,content=$5 WHERE tree_id=$1 AND id=$6 RETURNING id",
+              "UPDATE custom_events SET name=$2,event_date=$3,location=$4,content=$5,calendar_type=$6,is_recurring=$7,lunar_month=$8,lunar_day=$9,event_category=$10 WHERE tree_id=$1 AND id=$11 RETURNING id",
               [...values, draft.id],
             )
           : await client.query(
-              "INSERT INTO custom_events(tree_id,name,event_date,location,content,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
+              "INSERT INTO custom_events(tree_id,name,event_date,location,content,calendar_type,is_recurring,lunar_month,lunar_day,event_category,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id",
               [...values, actor],
             );
         if (!result.rowCount) throw missing();
@@ -130,7 +166,7 @@ export function familyMedia(actor: string, tree: string, access: Access) {
       access(false, (client) =>
         readRows<GalleryItem>(
           client,
-          `SELECT g.id,g.tree_id,g.title,g.description,m.object_url AS image_url,g.event_date::text,g.created_at::text,g.created_by
+          `SELECT g.id,g.tree_id,g.title,g.description,m.object_url AS image_url,g.event_date::text,g.person_id,g.event_id,g.created_at::text,g.created_by
       FROM gallery_items g LEFT JOIN tree_media m ON m.tree_id=g.tree_id AND m.object_url=g.image_url AND m.folder='gallery' AND m.cleanup_claim IS NULL
       WHERE g.tree_id=$1 ORDER BY g.event_date DESC NULLS LAST,g.created_at DESC,g.id LIMIT $2 OFFSET $3`,
           [tree, page?.limit ?? null, page?.offset ?? 0],
@@ -155,16 +191,40 @@ export function familyMedia(actor: string, tree: string, access: Access) {
         if (original === draft.imageUrl)
           await requireMedia(client, tree, "gallery", draft.imageUrl);
         else await requireAttachment(client, tree, "gallery", draft.imageUrl);
+
+        let personId: string | null = null;
+        if (draft.personId) {
+          if (!uuid.test(draft.personId)) throw missing();
+          const pCheck = await client.query(
+            "SELECT id FROM persons WHERE tree_id=$1 AND id=$2",
+            [tree, draft.personId],
+          );
+          if (!pCheck.rowCount) throw missing();
+          personId = draft.personId;
+        }
+        let eventId: string | null = null;
+        if (draft.eventId) {
+          if (!uuid.test(draft.eventId)) throw missing();
+          const eCheck = await client.query(
+            "SELECT id FROM custom_events WHERE tree_id=$1 AND id=$2",
+            [tree, draft.eventId],
+          );
+          if (!eCheck.rowCount) throw missing();
+          eventId = draft.eventId;
+        }
+
         const values = [
           tree,
           draft.title.trim(),
           draft.description || null,
           draft.eventDate || null,
           draft.imageUrl,
+          personId,
+          eventId,
         ];
         if (draft.id) {
           await client.query(
-            "UPDATE gallery_items SET title=$2,description=$3,event_date=$4,image_url=$5 WHERE tree_id=$1 AND id=$6",
+            "UPDATE gallery_items SET title=$2,description=$3,event_date=$4,image_url=$5,person_id=$6,event_id=$7 WHERE tree_id=$1 AND id=$8",
             [...values, draft.id],
           );
           return draft.id;
@@ -176,7 +236,7 @@ export function familyMedia(actor: string, tree: string, access: Access) {
         );
         if (prior.rowCount) return prior.rows[0].id as string;
         const created = await client.query(
-          "INSERT INTO gallery_items(tree_id,title,description,event_date,image_url,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
+          "INSERT INTO gallery_items(tree_id,title,description,event_date,image_url,person_id,event_id,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
           [...values, actor],
         );
         return created.rows[0].id as string;

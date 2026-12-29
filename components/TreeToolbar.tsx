@@ -19,14 +19,14 @@ export default function TreeToolbar({
 }: TreeToolbarProps) {
   return (
     <BaseToolbar {...baseProps}>
-      {/* Zoom Controls */}
-      <div className="flex min-h-11 items-center overflow-hidden rounded-full border border-stone-200/60 bg-surface shadow-sm transition-opacity">
+      {/* Desktop Zoom & Center Controls (on mobile these float at bottom-right of canvas) */}
+      <div className="hidden md:flex min-h-11 items-center overflow-hidden rounded-full border border-stone-200/60 bg-surface shadow-sm transition-opacity">
         <button
           onClick={handleZoomOut}
           aria-label="Thu nhỏ sơ đồ"
           className="min-h-11 min-w-11 px-3 text-stone-600 transition-colors hover:bg-stone-100/50 disabled:opacity-50"
           title="Thu nhỏ"
-          disabled={scale <= 0.3}
+          disabled={scale <= 0.35}
         >
           <ZoomOut className="size-4" />
         </button>
@@ -49,11 +49,11 @@ export default function TreeToolbar({
         </button>
       </div>
 
-      {/* Center Button */}
+      {/* Center Button (desktop) */}
       <button
         onClick={handleCenter}
         aria-label="Căn giữa sơ đồ"
-        className="flex min-h-11 min-w-11 items-center justify-center rounded-full border border-stone-200/60 bg-surface text-stone-600 shadow-sm transition-all hover:bg-white hover:text-stone-900 hover:shadow-md"
+        className="hidden md:flex min-h-11 min-w-11 items-center justify-center rounded-full border border-stone-200/60 bg-surface text-stone-600 shadow-sm transition-all hover:bg-white hover:text-stone-900 hover:shadow-md"
         title="Căn giữa"
       >
         <Crosshair className="size-4" />

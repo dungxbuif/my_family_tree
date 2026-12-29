@@ -1,11 +1,9 @@
 import { MemberListProvider } from "@/context/MemberListContext";
 import MembersViews from "@/components/MembersViews";
 import MemberDetailModal from "@/components/modal/MemberDetailModal";
-import ViewToggle from "@/components/ViewToggle";
 import { currentFamilyPage } from "@/utils/family/browser";
 
 import { ViewMode } from "@/components/ViewToggle";
-import { HeritagePageHero } from "@/components/heritage";
 
 interface PageProps {
   searchParams: Promise<{ view?: string; rootId?: string; avatar?: string }>;
@@ -50,11 +48,7 @@ export default async function FamilyTreePage({ searchParams }: PageProps) {
       initialRootId={finalRootId}
       initialShowAvatar={initialShowAvatar}
     >
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 pb-24 pt-4 sm:px-6 md:pb-8 lg:px-8">
-        <HeritagePageHero title={initialView === "list" ? "Thành viên" : "Cây gia phả"} subtitle={initialView === "list" ? "Danh sách thành viên trong dòng họ" : "Sơ đồ các thế hệ trong dòng họ"} backHref="/dashboard" />
-        <ViewToggle />
-        <MembersViews treeId={treeId} persons={persons} relationships={relationships} canEdit={canEdit} />
-      </div>
+      <MembersViews treeId={treeId} persons={persons} relationships={relationships} canEdit={canEdit} />
 
       <MemberDetailModal treeId={treeId} role={role} graph />
     </MemberListProvider>

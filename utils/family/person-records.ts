@@ -1,7 +1,8 @@
 import type { PoolClient } from "pg";
 import { readRows } from "./read-rows";
-import type { Person, TreeRole } from "@/types";
+import type { GalleryItem, Person, Relationship, TreeRole } from "@/types";
 import { accountAccessLock } from "@/utils/auth/account-access-lock";
+import { computeKinship, type KinshipResult } from "@/utils/kinshipHelpers";
 import {
   FamilyDataError,
   forbidden,
@@ -74,6 +75,7 @@ export async function personDetail(
   role: TreeRole,
   includePrivate: boolean,
   maxBytes?: number,
+  actor?: string,
 ) {
   if (!uuid.test(id)) return null;
   const privateAccess = includePrivate && role === "owner";
@@ -96,5 +98,52 @@ export async function personDetail(
         )
       )[0] ?? null)
     : null;
-  return { person, privateData, role };
+
+  if (!actor) {
+    return { person, privateData, role };
+  }
+
+  // Resolve actor's self-person link in this tree (explicit self_person_id or linked_user_id)
+  const { rows: selfRows } = await client.query<{ self_person_id: string | null }>(
+    "SELECT self_person_id FROM tree_memberships WHERE tree_id=$1 AND user_id=$2 LIMIT 1",
+    [treeId, actor],
+  );
+  let selfPersonId = selfRows[0]?.self_person_id ?? null;
+  if (!selfPersonId) {
+    const { rows: linkedRows } = await client.query<{ id: string }>(
+      "SELECT id FROM persons WHERE tree_id=$1 AND linked_user_id=$2 LIMIT 1",
+      [treeId, actor],
+    );
+    selfPersonId = linkedRows[0]?.id ?? null;
+  }
+
+  let kinshipFromMe: KinshipResult | null = null;
+  if (selfPersonId && selfPersonId !== id) {
+    const [personsRes, relsRes] = await Promise.all([
+      client.query<Person>(
+        "SELECT id,full_name,gender,birth_year,birth_order,generation,is_in_law FROM persons WHERE tree_id=$1",
+        [treeId],
+      ),
+      client.query<Relationship>(
+        "SELECT type,person_a,person_b FROM relationships WHERE tree_id=$1",
+        [treeId],
+      ),
+    ]);
+    const me = personsRes.rows.find((p) => p.id === selfPersonId);
+    if (me) {
+      kinshipFromMe = computeKinship(me, person, personsRes.rows, relsRes.rows);
+    }
+  }
+
+  const galleryItems = await readRows<GalleryItem>(
+    client,
+    `SELECT g.id,g.tree_id,g.title,g.description,m.object_url AS image_url,g.event_date::text,g.person_id,g.event_id,g.created_at::text,g.created_by
+     FROM gallery_items g LEFT JOIN tree_media m ON m.tree_id=g.tree_id AND m.object_url=g.image_url AND m.folder='gallery' AND m.cleanup_claim IS NULL
+     WHERE g.tree_id=$1 AND g.person_id=$2 ORDER BY g.event_date DESC NULLS LAST,g.created_at DESC,g.id LIMIT 24`,
+    [treeId, id],
+    ["title", "description", "image_url"],
+    maxBytes,
+  );
+
+  return { person, privateData, role, selfPersonId, kinshipFromMe, galleryItems };
 }

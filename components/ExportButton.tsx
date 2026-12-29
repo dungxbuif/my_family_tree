@@ -102,10 +102,10 @@ export default function ExportButton() {
         onClick={() => setShowMenu(!showMenu)}
         disabled={isExporting}
         aria-label={isExporting ? "Đang xuất file" : "Xuất file"}
-        className={`flex min-h-11 items-center gap-2 rounded-full border px-4 font-semibold text-sm shadow-sm transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-50 ${
+        className={`flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border px-0 sm:px-4 font-semibold text-sm shadow-sm transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-50 ${
           showMenu
-            ? "bg-amber-100/90 text-amber-800 border-amber-200"
-            : "bg-surface text-stone-600 border-stone-200/60 hover:bg-white hover:text-stone-900 hover:shadow-md"
+            ? "bg-amber-100 text-amber-800 border-amber-200"
+            : "bg-surface text-stone-600 border-stone-200/80 hover:bg-white hover:text-stone-900 hover:shadow-md"
         }`}
       >
         {isExporting ? (
@@ -125,20 +125,20 @@ export default function ExportButton() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.95 }}
             transition={{ duration: 0.15, ease: "easeOut" }}
-            className="absolute left-0 top-full z-50 mt-2 w-48 overflow-hidden rounded-2xl border border-stone-200/60 bg-surface py-2 shadow-soft"
+            className="absolute right-0 top-full z-50 mt-2 w-48 overflow-hidden rounded-2xl border border-stone-200/80 bg-surface py-1.5 shadow-soft"
           >
             <button
               onClick={() => handleExport("png")}
-              className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-stone-700 hover:text-amber-700 hover:bg-amber-50 transition-colors text-left"
+              className="w-full min-h-11 flex items-center gap-3 px-4 py-2 text-sm font-medium text-stone-700 hover:text-amber-700 hover:bg-amber-50 transition-colors text-left"
             >
-              <FileImage className="size-4" />
+              <FileImage className="size-4 shrink-0" />
               Lưu thành Ảnh (PNG)
             </button>
             <button
               onClick={() => handleExport("pdf")}
-              className="w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium text-stone-700 hover:text-amber-700 hover:bg-amber-50 transition-colors text-left"
+              className="w-full min-h-11 flex items-center gap-3 px-4 py-2 text-sm font-medium text-stone-700 hover:text-amber-700 hover:bg-amber-50 transition-colors text-left"
             >
-              <FileText className="size-4" />
+              <FileText className="size-4 shrink-0" />
               Lưu thành PDF
             </button>
           </motion.div>

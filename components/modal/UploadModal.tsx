@@ -10,7 +10,7 @@ import { useState, useRef, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
 
-import { GalleryItem } from "@/types";
+import { GalleryItem, PersonOption } from "@/types";
 
 interface UploadModalProps {
   treeId: string;
@@ -18,6 +18,9 @@ interface UploadModalProps {
   onClose: () => void;
   onSuccess: () => void;
   initialData?: GalleryItem | null;
+  persons?: PersonOption[];
+  events?: Array<{ id: string; name: string }>;
+  defaultPersonId?: string;
 }
 
 export default function UploadModal({
@@ -26,6 +29,9 @@ export default function UploadModal({
   onClose,
   onSuccess,
   initialData,
+  persons = [],
+  events = [],
+  defaultPersonId,
 }: UploadModalProps) {
   const [saved, setSaved] = useState<{ id: string; imageUrl: string; file: File | null } | null>(null);
   const editId = saved?.id ?? initialData?.id;
@@ -35,6 +41,8 @@ export default function UploadModal({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [eventDate, setEventDate] = useState("");
+  const [personId, setPersonId] = useState(defaultPersonId || "");
+  const [eventId, setEventId] = useState("");
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,7 +50,7 @@ export default function UploadModal({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const stale = useStaleTreeDraft();
-  const dirty = Boolean(file || title !== (initialData?.title || "") || description !== (initialData?.description || "") || eventDate !== (initialData?.event_date || ""));
+  const dirty = Boolean(file || title !== (initialData?.title || "") || description !== (initialData?.description || "") || eventDate !== (initialData?.event_date || "") || personId !== (initialData?.person_id || defaultPersonId || "") || eventId !== (initialData?.event_id || ""));
   useUnsavedNavigation(isOpen && dirty, "Hủy các thay đổi chưa lưu?");
   useEffect(() => {
     if (preview?.startsWith("blob:")) return () => URL.revokeObjectURL(preview);
@@ -55,10 +63,15 @@ export default function UploadModal({
       setTitle(initialData.title);
       setDescription(initialData.description || "");
       setEventDate(initialData.event_date || "");
+      setPersonId(initialData.person_id || "");
+      setEventId(initialData.event_id || "");
       setPreview(initialData.image_url);
       /* eslint-enable react-hooks/set-state-in-effect */
+    } else if (isOpen && !initialData) {
+      setPersonId(defaultPersonId || "");
+      setEventId("");
     }
-  }, [isOpen, initialData]);
+  }, [isOpen, initialData, defaultPersonId]);
 
   // Prevent background scrolling when modal is open
   useEffect(() => {
@@ -111,6 +124,8 @@ export default function UploadModal({
       formData.append("treeId", treeId);
       formData.append("description", description);
       formData.append("eventDate", eventDate);
+      if (personId) formData.append("personId", personId);
+      if (eventId) formData.append("eventId", eventId);
       if (editId) formData.append("id", editId);
       formData.append("imageUrl", uploadedImageUrl);
 
@@ -306,6 +321,52 @@ export default function UploadModal({
                       className={inputClasses}
                     />
                   </div>
+
+                  {(persons.length > 0 || events.length > 0) && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {persons.length > 0 && (
+                        <div>
+                          <label className="block text-sm font-semibold text-foreground mb-1.5">
+                            Gắn với thành viên (tuỳ chọn)
+                          </label>
+                          <select
+                            aria-label="Gắn với thành viên"
+                            value={personId}
+                            onChange={(e) => setPersonId(e.target.value)}
+                            className={`${inputClasses} h-11 whitespace-nowrap`}
+                          >
+                            <option value="">-- Không gắn --</option>
+                            {persons.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.full_name}
+                                {p.birth_year ? ` (${p.birth_year})` : ""}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                      {events.length > 0 && (
+                        <div>
+                          <label className="block text-sm font-semibold text-foreground mb-1.5">
+                            Gắn với dịp lễ / sự kiện
+                          </label>
+                          <select
+                            aria-label="Gắn với dịp lễ sự kiện"
+                            value={eventId}
+                            onChange={(e) => setEventId(e.target.value)}
+                            className={`${inputClasses} h-11 whitespace-nowrap`}
+                          >
+                            <option value="">-- Không gắn --</option>
+                            {events.map((ev) => (
+                              <option key={ev.id} value={ev.id}>
+                                {ev.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div>
                     <label className="block text-sm font-semibold text-foreground mb-1.5">

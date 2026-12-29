@@ -88,7 +88,7 @@ export default function BaseToolbar({
 
   return createPortal(
     <div
-      className="flex w-full flex-wrap items-center justify-center gap-2 sm:w-max"
+      className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2"
       ref={filtersRef}
     >
       {/* Custom Controls (Zoom or Expand/Collapse) */}
@@ -101,10 +101,10 @@ export default function BaseToolbar({
           aria-expanded={showFilters}
           aria-haspopup="dialog"
           aria-label={showFilters ? "Đóng bộ lọc hiển thị" : "Mở bộ lọc hiển thị"}
-          className={`flex min-h-11 items-center gap-2 rounded-full border px-4 font-semibold text-sm shadow-sm transition-all duration-300 ${
+          className={`flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border px-0 sm:px-4 font-semibold text-sm shadow-sm transition-all duration-300 ${
             showFilters
-              ? "bg-amber-100/90 text-amber-800 border-amber-200"
-              : "bg-surface text-stone-600 border-stone-200/60 hover:bg-white hover:text-stone-900 hover:shadow-md"
+              ? "bg-amber-100 text-amber-800 border-amber-200"
+              : "bg-surface text-stone-600 border-stone-200/80 hover:bg-white hover:text-stone-900 hover:shadow-md"
           }`}
         >
           <Filter className="size-4" />
@@ -120,9 +120,9 @@ export default function BaseToolbar({
               transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.15, ease: "easeOut" }}
               role="dialog"
               aria-label="Bộ lọc hiển thị"
-              className="fixed inset-x-3 top-[4.5rem] bottom-[calc(var(--mobile-nav-height)+var(--safe-bottom)+0.75rem)] z-50 flex flex-col gap-3 overflow-y-auto rounded-3xl border border-border bg-surface/95 p-4 shadow-soft md:absolute md:inset-x-auto md:bottom-auto md:right-0 md:top-full md:mt-2 md:w-64 md:max-h-none"
+              className="fixed inset-x-3 top-[3.75rem] bottom-[calc(var(--mobile-nav-height)+var(--safe-bottom)+0.75rem)] z-50 flex flex-col gap-1 overflow-y-auto rounded-3xl border border-border bg-surface p-4 shadow-soft md:absolute md:inset-x-auto md:bottom-auto md:right-0 md:top-full md:mt-2 md:w-64 md:max-h-none"
             >
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center justify-between gap-3 pb-1">
                 <p className="text-sm font-semibold text-stone-900">Bộ lọc hiển thị</p>
                 <button
                   type="button"
@@ -136,7 +136,7 @@ export default function BaseToolbar({
               <div className="text-xs font-bold text-stone-400 uppercase tracking-wider mb-1">
                 HIỂN THỊ
               </div>
-              <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
+              <label className="flex min-h-11 items-center gap-3 text-sm text-stone-700 cursor-pointer hover:text-stone-900 transition-colors select-none">
                 <input
                   type="checkbox"
                   checked={!showAvatar}
@@ -146,7 +146,7 @@ export default function BaseToolbar({
                 Tối giản
               </label>
               {setHideExpandButtons && (
-                <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
+                <label className="flex min-h-11 items-center gap-3 text-sm text-stone-700 cursor-pointer hover:text-stone-900 transition-colors select-none">
                   <input
                     type="checkbox"
                     checked={!!hideExpandButtons}
@@ -157,7 +157,7 @@ export default function BaseToolbar({
                 </label>
               )}
               {setAutoCollapseLevel && (
-                <label className="flex items-center justify-between gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
+                <label className="flex min-h-11 items-center justify-between gap-2 text-sm text-stone-700 cursor-pointer hover:text-stone-900 transition-colors select-none">
                   <span>Số thế hệ</span>
                   <input
                     type="number"
@@ -168,16 +168,16 @@ export default function BaseToolbar({
                       const val = parseInt(e.target.value, 10);
                       setAutoCollapseLevel(isNaN(val) ? 0 : val);
                     }}
-                    className="w-14 px-2 py-1 text-center text-sm border border-stone-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-400"
+                    className="w-16 px-2 py-1.5 text-center text-sm border border-stone-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-400"
                   />
                 </label>
               )}
 
-              <div className="h-px w-full bg-stone-100 my-1 font-bold text-stone-400 uppercase tracking-wider flex items-center gap-2"></div>
+              <div className="h-px w-full bg-stone-100 my-1"></div>
               <div className="text-xs font-bold text-stone-400 uppercase tracking-wider mb-1">
                 LỌC DỮ LIỆU
               </div>
-              <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
+              <label className="flex min-h-11 items-center gap-3 text-sm text-stone-700 cursor-pointer hover:text-stone-900 transition-colors select-none">
                 <input
                   type="checkbox"
                   checked={hideDaughtersInLaw}
@@ -186,7 +186,7 @@ export default function BaseToolbar({
                 />
                 Ẩn dâu
               </label>
-              <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
+              <label className="flex min-h-11 items-center gap-3 text-sm text-stone-700 cursor-pointer hover:text-stone-900 transition-colors select-none">
                 <input
                   type="checkbox"
                   checked={hideSonsInLaw}
@@ -195,7 +195,7 @@ export default function BaseToolbar({
                 />
                 Ẩn rể
               </label>
-              <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
+              <label className="flex min-h-11 items-center gap-3 text-sm text-stone-700 cursor-pointer hover:text-stone-900 transition-colors select-none">
                 <input
                   type="checkbox"
                   checked={hideDaughters}
@@ -204,7 +204,7 @@ export default function BaseToolbar({
                 />
                 Ẩn con gái
               </label>
-              <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
+              <label className="flex min-h-11 items-center gap-3 text-sm text-stone-700 cursor-pointer hover:text-stone-900 transition-colors select-none">
                 <input
                   type="checkbox"
                   checked={hideSons}
@@ -213,7 +213,7 @@ export default function BaseToolbar({
                 />
                 Ẩn con trai
               </label>
-              <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
+              <label className="flex min-h-11 items-center gap-3 text-sm text-stone-700 cursor-pointer hover:text-stone-900 transition-colors select-none">
                 <input
                   type="checkbox"
                   checked={hideMales}
@@ -222,7 +222,7 @@ export default function BaseToolbar({
                 />
                 Ẩn nam
               </label>
-              <label className="flex items-center gap-2 text-sm text-stone-600 cursor-pointer hover:text-stone-900 transition-colors select-none">
+              <label className="flex min-h-11 items-center gap-3 text-sm text-stone-700 cursor-pointer hover:text-stone-900 transition-colors select-none">
                 <input
                   type="checkbox"
                   checked={hideFemales}

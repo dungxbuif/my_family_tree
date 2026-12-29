@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Be_Vietnam_Pro, Noto_Serif } from "next/font/google";
 import config from "./config";
 import "./globals.css";
@@ -12,9 +12,26 @@ const notoSerif = Noto_Serif({
   subsets: ["latin", "vietnamese"],
   variable: "--font-noto-serif",
 });
+
+export const viewport: Viewport = {
+  themeColor: "#174D2A",
+  width: "device-width",
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
   title: config.siteName,
   description: config.siteName,
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: config.siteName,
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: "/icon.png",
+    apple: "/icon.png",
+  },
 };
 
 export default function RootLayout({
@@ -23,7 +40,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi">
+    <html lang="vi" suppressHydrationWarning>
       <body
         className={`${beVietnamPro.variable} ${notoSerif.variable} font-sans antialiased relative`}
       >

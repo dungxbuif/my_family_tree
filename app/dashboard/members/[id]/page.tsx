@@ -17,15 +17,14 @@ export default async function MemberDetailPage({ params }: PageProps) {
   const detail = await people.detail(id);
   if (!detail) notFound();
   const { person, privateData, role } = detail;
+  const selfPersonId = "selfPersonId" in detail ? (detail.selfPersonId ?? null) : null;
+  const kinshipFromMe = "kinshipFromMe" in detail ? (detail.kinshipFromMe ?? null) : null;
+  const galleryItems = "galleryItems" in detail ? (detail.galleryItems ?? []) : [];
   const isOwner = role === "owner";
   const canEdit = role !== "viewer";
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 pb-28 pt-4 sm:px-6 md:pb-8 lg:px-8">
-      {/* Decorative background blurs */}
-      {/* <div className="absolute -top-[20%] left-0 w-[500px] h-[500px] bg-amber-200/20 rounded-full blur-[120px] pointer-events-none" /> */}
-      {/* <div className="absolute top-[40%] right-0 w-[400px] h-[400px] bg-stone-300/20 rounded-full blur-[100px] pointer-events-none" /> */}
-
+    <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 pb-6 pt-3 sm:px-6 md:pb-8 md:pt-4 lg:px-8">
       <HeritagePageHero title="Hồ sơ thành viên" backHref="/dashboard/members?view=list" />
 
       <main className="relative z-10 w-full flex-1 py-4 sm:py-6">
@@ -35,6 +34,9 @@ export default async function MemberDetailPage({ params }: PageProps) {
             privateData={privateData}
             isOwner={isOwner}
             canEdit={canEdit}
+            selfPersonId={selfPersonId}
+            kinshipFromMe={kinshipFromMe}
+            galleryItems={galleryItems}
           />
         </div>
         {canEdit && (

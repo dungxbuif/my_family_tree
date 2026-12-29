@@ -30,6 +30,7 @@ export default function PersonSelector({
   className = "w-full sm:w-72",
   showAllOption = false,
   allOptionLabel = "Toàn bộ dữ liệu",
+  compact = false,
 }: {
   persons: PersonOption[];
   selectedId?: string | null;
@@ -39,6 +40,7 @@ export default function PersonSelector({
   className?: string;
   showAllOption?: boolean;
   allOptionLabel?: string;
+  compact?: boolean;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -96,12 +98,16 @@ export default function PersonSelector({
         aria-haspopup="listbox"
         aria-controls="person-selector-options"
         role="combobox"
-        className={`w-full min-h-12 flex items-center gap-3 bg-surface border rounded-2xl px-3 py-2 text-sm shadow-sm transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-amber-500/20 group
-          ${isOpen ? "border-amber-300 bg-white shadow-md ring-2 ring-amber-500/10" : "border-stone-200/60 hover:border-amber-300 hover:bg-surface hover:shadow-md"}`}
+        className={`w-full flex items-center bg-surface border shadow-sm transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-amber-500/20 group ${
+          compact
+            ? "min-h-11 gap-2 rounded-full px-2.5 py-1 text-xs md:min-h-12 md:gap-3 md:rounded-2xl md:px-3 md:py-2 md:text-sm"
+            : "min-h-12 gap-3 rounded-2xl px-3 py-2 text-sm"
+        }
+          ${isOpen ? "border-amber-300 bg-white shadow-md ring-2 ring-amber-500/10" : "border-stone-200/80 hover:border-amber-300 hover:bg-surface hover:shadow-md"}`}
       >
         <div className="relative shrink-0">
           <div
-            className={`size-8 rounded-full flex items-center justify-center text-xs font-bold overflow-hidden ring-2 ring-white shadow-xs
+            className={`${compact ? "size-7 md:size-8" : "size-8"} rounded-full flex items-center justify-center text-xs font-bold overflow-hidden ring-2 ring-white shadow-xs
             ${
               currentPerson
                 ? `${getAvatarBg(currentPerson.gender)} text-white`
@@ -144,7 +150,7 @@ export default function PersonSelector({
 
         <div className="flex-1 min-w-0 text-left">
           {label && (
-            <p className="text-[10px] font-bold text-stone-400 uppercase tracking-widest leading-none mb-0.5">
+            <p className={`text-[10px] font-bold text-stone-400 uppercase tracking-widest leading-none mb-0.5 ${compact ? "hidden md:block" : ""}`}>
               {label}
             </p>
           )}
@@ -176,7 +182,7 @@ export default function PersonSelector({
             transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.2, ease: "easeOut" }}
             id="person-selector-options"
             role="listbox"
-            className="absolute z-50 mt-2 w-full min-w-[min(20rem,calc(100vw-2rem))] bg-surface border border-stone-200/80 rounded-2xl shadow-soft max-h-[min(24rem,60vh)] flex flex-col overflow-hidden ring-1 ring-black/5"
+            className="absolute left-0 z-50 mt-2 w-[min(20rem,calc(100vw-1.5rem))] sm:w-full sm:min-w-[20rem] bg-surface border border-stone-200/80 rounded-2xl shadow-soft max-h-[min(24rem,60vh)] flex flex-col overflow-hidden ring-1 ring-black/5"
           >
             <div className="p-2 border-b border-stone-100/80 bg-stone-50/50 sticky top-0 z-10">
               <div className="relative">

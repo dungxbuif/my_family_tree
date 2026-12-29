@@ -1,11 +1,14 @@
 "use client";
 
 import { useMemberListView } from "@/context/MemberListContext";
+import { HeritagePageHero } from "@/components/heritage";
 import MemberList from "@/components/MemberList";
 import TreeAddMember from "./TreeAddMember";
 import RootSelector from "@/components/RootSelector";
+import ViewToggle, { type ViewMode } from "@/components/ViewToggle";
 import { Person, Relationship } from "@/types";
-import { useEffect, useMemo, useRef } from "react";
+import { Circle, ListTree, Network } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 
@@ -27,6 +30,16 @@ const BubbleMapTree = dynamic(
   { ssr: false },
 );
 
+const GRAPH_VIEW_OPTIONS: Array<{
+  id: Exclude<ViewMode, "list">;
+  label: string;
+  Icon: typeof Network;
+}> = [
+  { id: "tree", label: "Sơ đồ cây", Icon: Network },
+  { id: "mindmap", label: "Mindmap", Icon: ListTree },
+  { id: "bubble", label: "Bong bóng", Icon: Circle },
+];
+
 interface MembersViewsProps {
   treeId: string;
   persons: Person[];
@@ -40,9 +53,24 @@ export default function MembersViews({
   relationships,
   canEdit = false,
 }: MembersViewsProps) {
-  const { view: currentView, rootId, setRootId } = useMemberListView();
+  const { view: currentView, setView, rootId, setRootId } = useMemberListView();
   const searchParams = useSearchParams();
   const hasRestored = useRef(false);
+  const [showViewMenu, setShowViewMenu] = useState(false);
+  const viewMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        viewMenuRef.current &&
+        !viewMenuRef.current.contains(event.target as Node)
+      ) {
+        setShowViewMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   // Prepare map and roots for tree views
   const { personsMap, roots, defaultRootId } = useMemo(() => {
@@ -131,22 +159,103 @@ export default function MembersViews({
     return () => clearTimeout(timeout);
   }, [currentView, activeRootId, treeId]);
 
+  const activeGraphView =
+    GRAPH_VIEW_OPTIONS.find((item) => item.id === currentView) ??
+    GRAPH_VIEW_OPTIONS[0];
+  const ActiveGraphIcon = activeGraphView.Icon;
+  const isListView = currentView === "list";
+
   return (
-    <>
+    <div
+      className={`mx-auto flex w-full max-w-7xl flex-1 flex-col ${
+        isListView
+          ? "px-3 pb-4 pt-3 sm:px-6 md:pb-8 md:pt-4 lg:px-8"
+          : "px-0 pb-0 pt-0 md:px-6 md:pb-8 md:pt-4 lg:px-8"
+      }`}
+    >
+      <div className={isListView ? "block" : "hidden md:block"}>
+        <HeritagePageHero
+          title={isListView ? "Thành viên" : "Cây gia phả"}
+          subtitle={
+            isListView
+              ? "Danh sách thành viên trong dòng họ"
+              : "Sơ đồ các thế hệ trong dòng họ"
+          }
+          backHref="/dashboard"
+        />
+      </div>
+      <ViewToggle />
+
       <main className="flex min-h-0 flex-1 flex-col overflow-visible bg-transparent">
-        {currentView !== "list" && canEdit && <div className="py-2"><TreeAddMember treeId={treeId} /></div>}
-        {currentView !== "list" && persons.length > 0 && activeRootId && (
-          <div className="sticky top-20 z-30 mx-auto flex w-full flex-col flex-wrap items-stretch gap-3 border-b border-border bg-neutral/95 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <RootSelector persons={persons} currentRootId={activeRootId} />
-            <div
-              id="tree-toolbar-portal"
-              className="flex items-center gap-2 flex-wrap justify-stretch sm:justify-center"
-            />
+        {!isListView && canEdit && (
+          <div className="px-2.5 pt-1.5 md:px-0 md:py-2">
+            <TreeAddMember treeId={treeId} />
           </div>
         )}
 
-        {currentView === "list" && (
-          <div className="relative z-10 mx-auto w-full overflow-y-auto py-4 sm:py-6">
+        {!isListView && persons.length > 0 && activeRootId && (
+          <div className="sticky top-14 z-30 flex w-full items-center gap-1.5 border-b border-border bg-neutral px-2.5 py-1.5 md:top-20 md:justify-between md:gap-3 md:px-0 md:py-3">
+            <RootSelector persons={persons} currentRootId={activeRootId} />
+
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <div className="relative md:hidden" ref={viewMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => setShowViewMenu((prev) => !prev)}
+                  aria-expanded={showViewMenu}
+                  aria-haspopup="menu"
+                  aria-label={`Chế độ xem: ${activeGraphView.label}`}
+                  className={`flex min-h-11 min-w-11 items-center justify-center rounded-full border shadow-sm transition-colors ${
+                    showViewMenu
+                      ? "border-amber-200 bg-amber-100 text-amber-800"
+                      : "border-stone-200/80 bg-surface text-primary hover:bg-white"
+                  }`}
+                >
+                  <ActiveGraphIcon className="size-4" aria-hidden="true" />
+                </button>
+                {showViewMenu && (
+                  <div
+                    role="menu"
+                    aria-label="Chọn kiểu sơ đồ"
+                    className="absolute right-0 top-full z-50 mt-2 w-44 overflow-hidden rounded-2xl border border-border bg-surface py-1.5 shadow-soft"
+                  >
+                    {GRAPH_VIEW_OPTIONS.map(({ id, label, Icon }) => {
+                      const selected = currentView === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={selected}
+                          onClick={() => {
+                            setView(id);
+                            setShowViewMenu(false);
+                          }}
+                          className={`flex min-h-11 w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm font-medium transition-colors ${
+                            selected
+                              ? "bg-primary-soft text-primary font-semibold"
+                              : "text-stone-700 hover:bg-amber-50 hover:text-amber-800"
+                          }`}
+                        >
+                          <Icon className="size-4 shrink-0" aria-hidden="true" />
+                          <span>{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div
+                id="tree-toolbar-portal"
+                className="flex shrink-0 items-center gap-1.5 sm:gap-2"
+              />
+            </div>
+          </div>
+        )}
+
+        {isListView && (
+          <div className="relative z-10 mx-auto w-full overflow-y-auto py-3 sm:py-6">
             <MemberList
               initialPersons={persons}
               relationships={relationships}
@@ -155,33 +264,35 @@ export default function MembersViews({
           </div>
         )}
 
-        <div className="relative z-10 flex min-h-0 flex-1 w-full flex-col">
-          {currentView === "tree" && (
-            <FamilyTree
-              personsMap={personsMap}
-              relationships={relationships}
-              roots={roots}
-              canEdit={canEdit}
-            />
-          )}
-          {currentView === "mindmap" && (
-            <MindmapTree
-              personsMap={personsMap}
-              relationships={relationships}
-              roots={roots}
-              canEdit={canEdit}
-            />
-          )}
-          {currentView === "bubble" && (
-            <BubbleMapTree
-              personsMap={personsMap}
-              relationships={relationships}
-              roots={roots}
-              canEdit={canEdit}
-            />
-          )}
-        </div>
+        {!isListView && (
+          <div className="relative z-10 flex min-h-0 flex-1 w-full flex-col">
+            {currentView === "tree" && (
+              <FamilyTree
+                personsMap={personsMap}
+                relationships={relationships}
+                roots={roots}
+                canEdit={canEdit}
+              />
+            )}
+            {currentView === "mindmap" && (
+              <MindmapTree
+                personsMap={personsMap}
+                relationships={relationships}
+                roots={roots}
+                canEdit={canEdit}
+              />
+            )}
+            {currentView === "bubble" && (
+              <BubbleMapTree
+                personsMap={personsMap}
+                relationships={relationships}
+                roots={roots}
+                canEdit={canEdit}
+              />
+            )}
+          </div>
+        )}
       </main>
-    </>
+    </div>
   );
 }

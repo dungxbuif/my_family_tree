@@ -18,3 +18,5 @@ COMMIT;
 \ir migrations/20261119111000_media_cleanup_claims.sql
 \ir migrations/20261119112000_media_generations.sql
 \ir migrations/20261119120000_add_api_keys.sql
+\ir migrations/20261229000000_add_lunar_recurring_custom_events.sql
+\ir migrations/20261229010000_add_heritage_features.sql

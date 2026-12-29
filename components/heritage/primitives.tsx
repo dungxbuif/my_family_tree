@@ -26,13 +26,13 @@ export function HeritageBanner({ title, subtitle }: { title: string; subtitle: s
 
 export function HeritagePageHero({ title, subtitle, backHref }: { title: string; subtitle?: string; backHref?: string }) {
   return (
-    <section className="relative overflow-hidden rounded-[24px] bg-primary-dark px-5 py-5 text-white shadow-soft">
-      <Image src="/heritage/leaf.svg" alt="" width={200} height={120} className="pointer-events-none absolute -right-8 -top-8 h-32 w-52 opacity-25" />
-      <div className="relative z-10 flex items-center gap-4">
-        {backHref && <Link href={backHref} aria-label="Quay lại" className="flex size-11 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/10"><ArrowLeft className="size-7" /></Link>}
-        <div>
-          <h1 className="font-serif text-[26px] font-bold leading-tight text-white">{title}</h1>
-          {subtitle && <p className="mt-1 text-sm text-white/85">{subtitle}</p>}
+    <section className="relative overflow-hidden rounded-2xl bg-primary-dark px-4 py-3.5 text-white shadow-soft sm:rounded-[24px] sm:px-5 sm:py-5">
+      <Image src="/heritage/leaf.svg" alt="" width={200} height={120} className="pointer-events-none absolute -right-8 -top-8 h-28 w-44 opacity-25 sm:h-32 sm:w-52" />
+      <div className="relative z-10 flex items-center gap-3 sm:gap-4">
+        {backHref && <Link href={backHref} aria-label="Quay lại" className="flex size-10 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/10 sm:size-11"><ArrowLeft className="size-6 sm:size-7" /></Link>}
+        <div className="min-w-0">
+          <h1 className="truncate font-serif text-xl font-bold leading-tight text-white sm:text-[26px]">{title}</h1>
+          {subtitle && <p className="mt-0.5 truncate text-xs text-white/85 sm:mt-1 sm:text-sm">{subtitle}</p>}
         </div>
       </div>
     </section>

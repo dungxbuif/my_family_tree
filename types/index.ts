@@ -81,6 +81,8 @@ export interface Person {
   birth_order: number | null;
   generation: number | null;
   other_names: string | null;
+  burial_place?: string | null;
+  burial_map_url?: string | null;
 }
 
 export type PersonOption = Pick<Person, "id" | "full_name" | "birth_year" | "gender" | "avatar_url" | "generation">;
@@ -110,6 +112,8 @@ export interface GalleryItem {
   description: string | null;
   image_url: string | null;
   event_date: string | null; // ISO string or date string
+  person_id?: string | null;
+  event_id?: string | null;
   created_at: string;
   created_by: string | null;
 }

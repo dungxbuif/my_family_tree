@@ -98,7 +98,7 @@ export default function MindmapTree({
   }
 
   return (
-    <div ref={container} className="w-full h-full relative p-4 sm:p-6 lg:p-8 min-h-[calc(100vh-140px)] flex justify-start lg:justify-center overflow-x-auto">
+    <div ref={container} className="w-full h-full relative px-2 py-3 sm:p-6 lg:p-8 min-h-[calc(100dvh-var(--mobile-nav-height)-var(--safe-bottom)-6.75rem)] flex justify-start lg:justify-center overflow-x-auto">
       <MindmapToolbar
         hideDaughtersInLaw={hideDaughtersInLaw}
         setHideDaughtersInLaw={setHideDaughtersInLaw}
@@ -123,7 +123,7 @@ export default function MindmapTree({
       {/* Root Container */}
       <div
         id="export-container"
-        className="font-sans min-w-max pb-20 p-10 px-0 sm:px-8"
+        className="font-sans min-w-max px-1 pt-1 pb-16 sm:p-8"
       >
         {roots.map((root, index) => (
           <MindmapNode

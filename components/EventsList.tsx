@@ -1,10 +1,17 @@
 "use client";
 
+import FamilyCalendar from "@/components/FamilyCalendar";
+import CustomEventModal from "@/components/modal/CustomEventModal";
+import { useMemberListView } from "@/context/MemberListContext";
 import { getZodiacSign } from "@/utils/dateHelpers";
 import {
+  buildEventsIcs,
   computeEvents,
   CustomEventRecord,
+  EVENT_CATEGORY_LABELS,
+  EventPersonInput,
   FamilyEvent,
+  solarToVietnameseLunar,
 } from "@/utils/eventHelpers";
 import { motion } from "framer-motion";
 import {
@@ -12,34 +19,21 @@ import {
   Cake,
   CalendarDays,
   Clock,
-  Flower,
+  Download,
+  Flower2,
+  List,
   MapPin,
   Plus,
+  Repeat,
   Star,
 } from "lucide-react";
-import { Solar } from "lunar-javascript";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import CustomEventModal from "@/components/modal/CustomEventModal";
-import { useMemberListView } from "@/context/MemberListContext";
 
 interface EventsListProps {
   treeId: string;
   canEdit: boolean;
-  persons: {
-    id: string;
-    full_name: string;
-    birth_year: number | null;
-    birth_month: number | null;
-    birth_day: number | null;
-    death_year: number | null;
-    death_month: number | null;
-    death_day: number | null;
-    death_lunar_year: number | null;
-    death_lunar_month: number | null;
-    death_lunar_day: number | null;
-    is_deceased: boolean | null;
-  }[];
+  persons: EventPersonInput[];
   customEvents?: CustomEventRecord[];
 }
 
@@ -65,29 +59,21 @@ function daysUntilLabel(days: number): string {
 function EventCard({
   event,
   index,
-  onEditCustomEvent,
+  onSelectEvent,
 }: {
   event: FamilyEvent;
   index: number;
-  onEditCustomEvent?: (e: FamilyEvent) => void;
+  onSelectEvent: (e: FamilyEvent) => void;
 }) {
   const isBirthday = event.type === "birthday";
   const isCustom = event.type === "custom_event";
+  const isGio =
+    event.type === "death_anniversary" ||
+    (isCustom && event.eventCategory === "gio_chap");
   const isToday = event.daysUntil === 0;
   const isPast = event.daysUntil < 0;
   const isSoon = event.daysUntil > 0 && event.daysUntil <= 7;
 
-  const { setMemberModalId } = useMemberListView();
-
-  const handleClick = () => {
-    if (isCustom) {
-      onEditCustomEvent?.(event);
-    } else if (event.personId) {
-      setMemberModalId(event.personId);
-    }
-  };
-
-  // Compute age or years since for display
   const yearsInfo = (() => {
     if (!event.originYear) return null;
     const now = new Date().getFullYear();
@@ -101,166 +87,192 @@ function EventCard({
   const dateLabel = (() => {
     const weekdays = [
       "Chủ nhật",
-      "Thứ hai",
-      "Thứ ba",
-      "Thứ tư",
-      "Thứ năm",
-      "Thứ sáu",
-      "Thứ bảy",
+      "Thứ Hai",
+      "Thứ Ba",
+      "Thứ Tư",
+      "Thứ Năm",
+      "Thứ Sáu",
+      "Thứ Bảy",
     ];
     const d = event.nextOccurrence;
     const dayOfWeek = weekdays[d.getDay()];
-    const day = d.getDate().toString().padStart(2, "0");
-    const month = (d.getMonth() + 1).toString().padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    const month = String(d.getMonth() + 1).padStart(2, "0");
     const year = d.getFullYear();
 
-    let label = `${dayOfWeek}, ngày ${day}/${month}`;
-    if (event.type === "custom_event") {
-      label += `/${year}`;
-    }
-    if (event.type === "death_anniversary") {
-      label += ` (Âm lịch: ${event.eventDateLabel.replace(" ÂL", "")})`;
+    let label = `${dayOfWeek}, ${day}/${month}/${year}`;
+    if (event.calendarType === "lunar") {
+      label += ` (${event.eventDateLabel})`;
     }
     return label;
   })();
 
+  const categoryBadge =
+    isCustom && event.eventCategory
+      ? EVENT_CATEGORY_LABELS[event.eventCategory]
+      : event.type === "death_anniversary"
+        ? "Ngày giỗ"
+        : null;
+
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
+    <motion.button
+      type="button"
+      initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, delay: index * 0.04 }}
-      role={!isCustom || onEditCustomEvent ? "button" : undefined}
-      tabIndex={!isCustom || onEditCustomEvent ? 0 : undefined}
-      onKeyDown={e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleClick(); } }}
-      onClick={handleClick}
-      className={`w-full text-left flex items-start gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer active:scale-[0.98] hover:shadow-md group ${isToday
-        ? "bg-[var(--gp-accent-gold-soft)] border-primary shadow-sm"
-        : isPast
-          ? "bg-neutral/60 border-border"
-          : isBirthday
-            ? "bg-surface border-border hover:border-primary"
-            : isCustom
-              ? "bg-surface border-border hover:border-primary"
-              : "bg-surface border-border hover:border-primary"
-        }`}
-    >
-      {/* Icon */}
-      <div
-        className={`shrink-0 size-10 sm:size-11 flex items-center justify-center rounded-xl ${isToday
-          ? "bg-[var(--gp-accent-gold-soft)] text-foreground"
+      transition={{ duration: 0.25, delay: Math.min(index * 0.03, 0.25) }}
+      onClick={() => onSelectEvent(event)}
+      className={`w-full text-left flex items-start gap-3 sm:gap-4 p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer active:scale-[0.99] hover:shadow-sm group ${
+        isToday
+          ? "bg-amber-50 border-amber-300 shadow-xs"
           : isPast
-            ? "bg-[var(--gp-surface-muted)] text-secondary"
-            : isBirthday
-              ? "bg-primary-soft text-primary"
-              : isCustom
-                ? "bg-[var(--gp-accent-gold-soft)] text-foreground"
-                : "bg-[var(--gp-accent-gold-soft)] text-foreground"
-          }`}
+            ? "bg-stone-50 border-stone-200/70"
+            : "bg-surface border-border hover:border-amber-300"
+      }`}
+    >
+      <div
+        className={`shrink-0 size-10 sm:size-11 flex items-center justify-center rounded-xl ${
+          isToday
+            ? "bg-amber-100 text-amber-700"
+            : isPast
+              ? "bg-stone-100 text-stone-400"
+              : isGio
+                ? "bg-red-50 text-error"
+                : isBirthday
+                  ? "bg-primary-soft text-primary"
+                  : "bg-amber-50 text-amber-700"
+        }`}
       >
         {isBirthday ? (
-          <Cake className="size-[18px] sm:size-5" />
-        ) : isCustom ? (
-          <Star className="size-[18px] sm:size-5" />
+          <Cake className="size-5" aria-hidden="true" />
+        ) : isGio ? (
+          <Flower2 className="size-5" aria-hidden="true" />
         ) : (
-          <Flower className="size-[18px] sm:size-5" />
+          <Star className="size-5" aria-hidden="true" />
         )}
       </div>
 
-      {/* Info */}
       <div className="flex-1 min-w-0">
-        {/* Top row: name + badge */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div className="flex flex-wrap items-center gap-1.5">
           <p
-            className={`font-semibold text-[15px] sm:text-base [overflow-wrap:anywhere] transition-colors ${isPast
-              ? "text-secondary"
-              : "text-foreground group-hover:text-primary"
-              }`}
+            className={`font-semibold text-sm sm:text-base transition-colors ${
+              isPast
+                ? "text-stone-500"
+                : "text-stone-900 group-hover:text-primary"
+            }`}
           >
-            {event.personName}
+            {event.type === "death_anniversary"
+              ? `Giỗ ${event.personName}`
+              : event.type === "birthday"
+                ? `Sinh nhật ${event.personName}`
+                : event.personName}
           </p>
+
+          {categoryBadge && (
+            <span
+              className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                isGio
+                  ? "bg-red-50 text-error border border-red-200"
+                  : "bg-amber-50 text-amber-800 border border-amber-200"
+              }`}
+            >
+              {categoryBadge}
+            </span>
+          )}
+
           {isBirthday &&
             event.originDay &&
             event.originMonth &&
             getZodiacSign(event.originDay, event.originMonth) && (
-              <span className="shrink-0 text-[10px] font-sans font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/60 rounded-md px-1.5 py-0.5 whitespace-nowrap shadow-xs tracking-wider">
+              <span className="shrink-0 text-[10px] font-sans font-bold text-primary bg-primary-soft border border-emerald-200 rounded-md px-1.5 py-0.5 whitespace-nowrap">
                 {getZodiacSign(event.originDay, event.originMonth)}
               </span>
             )}
-          {/* Days badge — inline with name */}
+
           <span
-            className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold leading-tight whitespace-nowrap ${isToday
-              ? "bg-tertiary text-surface"
-              : isPast
-                ? "bg-[var(--gp-surface-muted)]/80 text-secondary"
-                : isSoon
-                  ? "bg-error/10 text-error"
-                  : "bg-[var(--gp-surface-muted)] text-secondary"
-              }`}
+            className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold leading-tight whitespace-nowrap ${
+              isToday
+                ? "bg-amber-600 text-white"
+                : isPast
+                  ? "bg-stone-200 text-stone-600"
+                  : isSoon
+                    ? "bg-red-100 text-error"
+                    : "bg-stone-100 text-stone-600"
+            }`}
           >
-            {isToday && (
-              <span className="relative flex size-1.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--gp-accent-gold-soft)] opacity-75" />
-                <span className="relative inline-flex rounded-full size-1.5 bg-surface" />
-              </span>
-            )}
-            {!isToday && <Clock className="size-2.5" />}
+            {!isToday && <Clock className="size-2.5" aria-hidden="true" />}
             {daysUntilLabel(event.daysUntil)}
           </span>
         </div>
 
-        {/* Details */}
         <div className="flex flex-col gap-0.5 mt-1">
-          <p className="text-[13px] sm:text-sm text-secondary flex items-center gap-1.5 leading-snug">
-            <CalendarDays className="size-3.5 shrink-0" />
-            <span className="font-medium text-secondary">{dateLabel}</span>
-            {yearsInfo && <span className="text-secondary">· {yearsInfo}</span>}
+          <p className="text-xs sm:text-sm text-stone-600 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 leading-snug">
+            <CalendarDays className="size-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+            <span className="font-medium">{dateLabel}</span>
+            {yearsInfo && <span className="text-stone-400">· {yearsInfo}</span>}
+            {event.isRecurring && (
+              <span className="inline-flex items-center gap-0.5 text-xs text-primary font-medium">
+                · <Repeat className="size-3" aria-hidden="true" /> Hằng năm
+              </span>
+            )}
           </p>
 
           {event.location && (
-            <p className="text-[13px] sm:text-sm text-secondary flex items-center gap-1.5 leading-snug">
-              <MapPin className="size-3.5 shrink-0" />
-              <span className="min-w-0 break-words">{event.location}</span>
+            <p className="text-xs sm:text-sm text-stone-500 flex items-center gap-1.5 leading-snug">
+              <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{event.location}</span>
             </p>
           )}
           {event.content && (
-            <p className="text-[13px] sm:text-sm text-secondary flex items-start gap-1.5 leading-snug mt-0.5">
-              <AlignLeft className="size-3.5 shrink-0 mt-0.5" />
-              <span className="min-w-0 break-words">{event.content}</span>
+            <p className="text-xs sm:text-sm text-stone-500 flex items-start gap-1.5 leading-snug mt-0.5">
+              <AlignLeft className="size-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+              <span className="line-clamp-2">{event.content}</span>
             </p>
           )}
         </div>
       </div>
-    </motion.div>
+    </motion.button>
   );
 }
 
 export default function EventsList({
+  treeId,
+  canEdit,
   persons,
-  treeId, canEdit,
   customEvents = [],
 }: EventsListProps) {
   const router = useRouter();
+  const { setMemberModalId } = useMemberListView();
+
+  const [displayMode, setDisplayMode] = useState<"calendar" | "list">("calendar");
   const [filter, setFilter] = useState<
-    "all" | "birthday" | "death_anniversary" | "custom_event" | "past"
+    "all" | "death_anniversary" | "custom_event" | "birthday" | "past"
   >("all");
   const [showCount, setShowCount] = useState(20);
   const [showDeceasedBirthdays, setShowDeceasedBirthdays] = useState(false);
 
-  // Custom Event Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCustomEvent, setEditingCustomEvent] =
     useState<CustomEventRecord | null>(null);
+  const [modalInitialDate, setModalInitialDate] = useState<Date | null>(null);
 
-  const handleOpenEditModal = (event: FamilyEvent) => {
-    const rawEvent = customEvents.find((ce) => ce.id === event.personId);
-    if (rawEvent) {
-      setEditingCustomEvent(rawEvent);
-      setIsModalOpen(true);
+  const handleSelectEvent = (event: FamilyEvent) => {
+    if (event.type === "custom_event") {
+      if (!canEdit) return;
+      const rawEvent = customEvents.find((ce) => ce.id === event.personId);
+      if (rawEvent) {
+        setEditingCustomEvent(rawEvent);
+        setModalInitialDate(null);
+        setIsModalOpen(true);
+      }
+    } else if (event.personId) {
+      setMemberModalId(event.personId);
     }
   };
 
-  const handleOpenCreateModal = () => {
+  const handleOpenCreateModal = (forDate?: Date) => {
+    if (!canEdit) return;
     setEditingCustomEvent(null);
+    setModalInitialDate(forDate ?? null);
     setIsModalOpen(true);
   };
 
@@ -272,32 +284,20 @@ export default function EventsList({
     const today = new Date();
     const weekdays = [
       "Chủ nhật",
-      "Thứ hai",
-      "Thứ ba",
-      "Thứ tư",
-      "Thứ năm",
-      "Thứ sáu",
-      "Thứ bảy",
+      "Thứ Hai",
+      "Thứ Ba",
+      "Thứ Tư",
+      "Thứ Năm",
+      "Thứ Sáu",
+      "Thứ Bảy",
     ];
-    const dayOfWeek = weekdays[today.getDay()];
-    const solarStr = `${dayOfWeek}, ngày ${today.getDate()} tháng ${today.getMonth() + 1} năm ${today.getFullYear()}`;
-    let lunarStr = "";
-    try {
-      const solar = Solar.fromYmd(
-        today.getFullYear(),
-        today.getMonth() + 1,
-        today.getDate(),
-      );
-      const lunar = solar.getLunar();
-      const lMonthRaw = lunar.getMonth();
-      const isLeap = lMonthRaw < 0;
-      const lMonth = Math.abs(lMonthRaw).toString().padStart(2, "0");
-      const lDay = lunar.getDay().toString().padStart(2, "0");
-      lunarStr = `${lDay}/${lMonth}${isLeap ? " nhuận" : ""} ÂL`;
-    } catch (e) {
-      console.error(e);
-    }
-    return { solar: solarStr, lunar: lunarStr };
+    const solarStr = `${weekdays[today.getDay()]}, ${String(today.getDate()).padStart(2, "0")}/${String(today.getMonth() + 1).padStart(2, "0")}/${today.getFullYear()}`;
+    const lunarInfo = solarToVietnameseLunar(today);
+    return {
+      solar: solarStr,
+      lunarFull: lunarInfo.fullLabel,
+      lunarShort: lunarInfo.shortLabel,
+    };
   });
 
   const allEvents = useMemo(
@@ -305,182 +305,254 @@ export default function EventsList({
     [persons, customEvents],
   );
 
+  const upcomingEvents = useMemo(
+    () =>
+      allEvents.filter(
+        (e) =>
+          e.daysUntil >= 0 &&
+          e.daysUntil <= 365 &&
+          (showDeceasedBirthdays || !(e.type === "birthday" && e.isDeceased)),
+      ),
+    [allEvents, showDeceasedBirthdays],
+  );
+
   const filtered = useMemo(() => {
     let result = allEvents;
     if (filter === "past") {
-      // Past tab: all event types from the past year
       return result
         .filter((e) => e.daysUntil < 0 && e.daysUntil >= -365)
-        .sort((a, b) => b.daysUntil - a.daysUntil); // most recent first
+        .sort((a, b) => b.daysUntil - a.daysUntil);
     }
-    if (filter !== "all") {
+    if (filter === "death_anniversary") {
+      result = result.filter(
+        (e) =>
+          e.type === "death_anniversary" ||
+          (e.type === "custom_event" && e.eventCategory === "gio_chap"),
+      );
+    } else if (filter !== "all") {
       result = result.filter((e) => e.type === filter);
     }
     if (!showDeceasedBirthdays) {
       result = result.filter((e) => !(e.type === "birthday" && e.isDeceased));
     }
-    // Only show upcoming events (daysUntil >= 0) for non-past tabs
     return result.filter((e) => e.daysUntil >= 0 && e.daysUntil <= 365);
   }, [allEvents, filter, showDeceasedBirthdays]);
 
   const visible = filtered.slice(0, showCount);
 
-  const todayCount = allEvents.filter((e) => e.daysUntil === 0).length;
-  const soonCount = allEvents.filter(
-    (e) => e.daysUntil > 0 && e.daysUntil <= 7,
+  const todayCount = upcomingEvents.filter((e) => e.daysUntil === 0).length;
+  const soonCount = upcomingEvents.filter(
+    (e) => e.daysUntil > 0 && e.daysUntil <= 14,
   ).length;
 
-  return (
-    <div className="space-y-5">
-      {/* Summary banner */}
-      <motion.div
-        initial={{ opacity: 0, y: -8 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="relative overflow-hidden rounded-3xl bg-surface border border-border shadow-sm hover:shadow-sm hover:border-border transition-all duration-300 mb-8 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6"
-      >
-        {/* Subtle background flair */}
-        <div className="absolute top-0 right-0 w-64 h-64 bg-[var(--gp-accent-gold-soft)]/50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none opacity-50"></div>
+  const handleExportIcs = () => {
+    const ics = buildEventsIcs(upcomingEvents, "Lịch Gia Phả (Âm & Dương)");
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `lich-gia-pha-${new Date().getFullYear()}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
 
-        <div className="relative flex items-center gap-4 sm:gap-6">
-          <div className="size-16 rounded-2xl bg-neutral flex items-center justify-center shrink-0 border border-border shadow-sm text-secondary">
-            <CalendarDays className="size-8" />
-          </div>
-          <div>
-            <p className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
-              {todayDate.solar}
+  return (
+    <div className="space-y-4 sm:space-y-5">
+      {/* Compact Today Banner (Vietnamese Solar + Lunar) */}
+      <section className="rounded-3xl border border-border bg-primary-dark p-4 sm:p-6 text-white shadow-soft">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wider text-amber-300">
+              Lịch Âm Dương Dòng Họ
             </p>
-            {todayDate.lunar && (
-              <div className="mt-2.5 inline-flex flex-wrap items-center gap-2 px-3.5 py-1 rounded-full bg-neutral border border-border">
-                <span className="text-xs font-medium text-secondary uppercase tracking-wider">
-                  Âm lịch:
-                </span>
-                <span className="text-sm font-semibold text-foreground">
-                  {todayDate.lunar}
-                </span>
-              </div>
-            )}
+            <h1
+              tabIndex={-1}
+              data-collection-focus
+              className="mt-1 font-serif text-xl sm:text-2xl font-bold leading-snug text-white"
+            >
+              {todayDate.solar}
+            </h1>
+            <p className="mt-1 text-sm text-white/90">
+              Âm lịch:{" "}
+              <strong className="text-amber-200">{todayDate.lunarFull}</strong>{" "}
+              <span className="text-white/75">({todayDate.lunarShort})</span>
+            </p>
+
             {(todayCount > 0 || soonCount > 0) && (
-              <p className="text-sm text-secondary mt-3 flex items-start sm:items-center gap-2.5 font-medium">
-                <span className="relative flex size-2.5 shrink-0 mt-1 sm:mt-0">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-tertiary opacity-75"></span>
-                  <span className="relative inline-flex rounded-full size-2.5 bg-tertiary"></span>
-                </span>
-                <span className="flex flex-wrap items-center gap-1.5">
-                  {todayCount > 0 && (
-                    <span className="font-semibold text-foreground">
-                      {todayCount} sự kiện hôm nay
-                    </span>
-                  )}
-                  {todayCount > 0 && soonCount > 0 && (
-                    <span className="hidden sm:inline">·</span>
-                  )}
-                  {soonCount > 0 && (
-                    <span>{soonCount} sự kiện trong 7 ngày tới</span>
-                  )}
-                </span>
+              <p className="mt-2 inline-flex flex-wrap items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-amber-100">
+                {todayCount > 0 && <span>{todayCount} sự kiện hôm nay</span>}
+                {todayCount > 0 && soonCount > 0 && <span>·</span>}
+                {soonCount > 0 && <span>{soonCount} sự kiện trong 14 ngày tới</span>}
               </p>
             )}
           </div>
-        </div>
 
-        {canEdit ? <button
-          onClick={handleOpenCreateModal}
-          className="btn-primary relative z-10 w-full sm:w-auto"
-        >
-          <Plus className="size-5 text-surface" />
-          <span>Thêm sự kiện</span>
-        </button> : <span className="text-secondary">Chỉ xem</span>}
-      </motion.div>
-
-      {/* Controls */}
-      <div className="flex flex-col gap-3">
-        {/* Filter tabs */}
-        <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              { key: "all", label: "Tất cả" },
-              { key: "birthday", label: "Sinh nhật" },
-              { key: "death_anniversary", label: "Ngày giỗ" },
-              { key: "custom_event", label: "Tuỳ chỉnh" },
-              { key: "past", label: "Đã qua" },
-            ] as const
-          ).map((tab) => (
+          <div className="flex items-center gap-2 shrink-0">
             <button
-              key={tab.key}
-              onClick={() => {
-                setFilter(tab.key);
-                setShowCount(20);
-              }}
-              className={`min-h-11 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${filter === tab.key
-                ? filter === "past"
-                  ? "bg-primary text-surface shadow-sm"
-                  : "bg-primary text-surface shadow-sm"
-                : "bg-surface text-secondary border border-border hover:border-primary hover:text-tertiary"
-                }`}
+              type="button"
+              onClick={handleExportIcs}
+              aria-label="Xuất lịch .ics"
+              title="Xuất file lịch .ics (Google / Apple Calendar)"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-white/20 transition-colors"
             >
-              {tab.label}
+              <Download className="size-4" aria-hidden="true" />
+              <span>Xuất .ics</span>
             </button>
-          ))}
-          <span className="ml-auto text-xs text-secondary self-center">
-            {filtered.length} sự kiện{filter === "past" ? " trong năm qua" : ""}
-          </span>
+            {canEdit ? (
+              <button
+                type="button"
+                onClick={() => handleOpenCreateModal()}
+                className="inline-flex min-h-11 flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs sm:text-sm font-bold text-stone-950 hover:bg-amber-300 transition-colors"
+              >
+                <Plus className="size-4" strokeWidth={2.5} aria-hidden="true" />
+                <span>Thêm sự kiện</span>
+              </button>
+            ) : (
+              <span className="rounded-xl bg-white/10 px-3 py-2 text-xs font-medium text-white/80">
+                Chỉ xem
+              </span>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Mode Switcher: Calendar vs List */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="tablist"
+          aria-label="Chế độ xem lịch sự kiện"
+          className="inline-flex rounded-full border border-border bg-surface p-1 shadow-xs"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={displayMode === "calendar"}
+            onClick={() => setDisplayMode("calendar")}
+            className={`flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors ${
+              displayMode === "calendar"
+                ? "bg-primary text-white"
+                : "text-stone-600 hover:text-stone-900"
+            }`}
+          >
+            <CalendarDays className="size-4" aria-hidden="true" />
+            Lịch tháng
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={displayMode === "list"}
+            onClick={() => setDisplayMode("list")}
+            className={`flex min-h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold transition-colors ${
+              displayMode === "list"
+                ? "bg-primary text-white"
+                : "text-stone-600 hover:text-stone-900"
+            }`}
+          >
+            <List className="size-4" aria-hidden="true" />
+            Danh sách ({upcomingEvents.length})
+          </button>
         </div>
 
-        {/* Toggle options — hide when viewing past events */}
-        {filter !== "past" && (
-          <div className="flex px-1">
-            <label className="min-h-11 flex items-center gap-2.5 text-sm font-medium text-secondary cursor-pointer hover:text-foreground transition-colors select-none">
-              <input
-                type="checkbox"
-                checked={showDeceasedBirthdays}
-                onChange={(e) => setShowDeceasedBirthdays(e.target.checked)}
-                className="rounded-md border-border text-tertiary focus:ring-primary size-4 transition-all"
-              />
-              Hiển thị sinh nhật của người đã mất
-            </label>
-          </div>
-        )}
+        <label className="flex min-h-10 items-center gap-2 text-xs font-medium text-stone-600 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={showDeceasedBirthdays}
+            onChange={(e) => setShowDeceasedBirthdays(e.target.checked)}
+            className="rounded text-primary focus:ring-primary size-4 cursor-pointer"
+          />
+          <span>Hiện sinh nhật người đã mất</span>
+        </label>
       </div>
 
-      {/* Event list */}
-      {visible.length === 0 ? (
-        <div className="text-center py-16 text-secondary">
-          <CalendarDays className="size-10 mx-auto mb-3 opacity-40" />
-          <p className="font-medium">Không có sự kiện nào</p>
-          <p className="text-sm mt-1">
-            Hãy bổ sung ngày sinh hoặc ngày mất cho thành viên
-          </p>
-        </div>
+      {displayMode === "calendar" ? (
+        <FamilyCalendar
+          persons={persons}
+          customEvents={customEvents}
+          showDeceasedBirthdays={showDeceasedBirthdays}
+          onSelectEvent={handleSelectEvent}
+          onCreateEventForDate={(d) => handleOpenCreateModal(d)}
+        />
       ) : (
-        <div className="space-y-2.5">
-          {visible.map((event, i) => (
-            <EventCard
-              key={`${event.personId}-${event.type}-${event.eventDateLabel}`}
-              event={event}
-              index={i}
-              onEditCustomEvent={canEdit ? handleOpenEditModal : undefined}
-            />
-          ))}
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { key: "all", label: "Tất cả" },
+                { key: "death_anniversary", label: "Giỗ chạp" },
+                { key: "custom_event", label: "Kỷ niệm / Họp họ" },
+                { key: "birthday", label: "Sinh nhật" },
+                { key: "past", label: "Đã qua" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => {
+                  setFilter(tab.key);
+                  setShowCount(20);
+                }}
+                className={`min-h-10 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-colors ${
+                  filter === tab.key
+                    ? filter === "past"
+                      ? "bg-stone-700 text-white"
+                      : "bg-primary text-white"
+                    : "bg-surface text-stone-600 border border-border hover:border-amber-300 hover:text-primary"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {visible.length === 0 ? (
+            <div className="text-center py-12 rounded-3xl border border-dashed border-border bg-surface text-stone-500">
+              <CalendarDays className="size-10 mx-auto mb-3 text-stone-300" />
+              <p className="font-semibold text-stone-700">
+                Chưa có sự kiện nào phù hợp
+              </p>
+              <p className="text-xs text-stone-500 mt-1">
+                Thêm ngày giỗ chạp, lễ kỷ niệm dòng họ theo lịch Âm Việt Nam hoặc cập nhật ngày sinh/mất của thành viên.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {visible.map((event, idx) => (
+                <EventCard
+                  key={`${event.personId}-${event.type}-${event.daysUntil}-${idx}`}
+                  event={event}
+                  index={idx}
+                  onSelectEvent={handleSelectEvent}
+                />
+              ))}
+
+              {filtered.length > showCount && (
+                <div className="pt-2 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setShowCount((c) => c + 20)}
+                    className="min-h-11 rounded-full border border-border bg-surface px-5 py-2 text-sm font-semibold text-primary hover:bg-primary-soft transition-colors"
+                  >
+                    Xem thêm ({filtered.length - showCount} sự kiện)
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
-      {/* Load more */}
-      {filtered.length > showCount && (
-        <button
-          onClick={() => setShowCount((n) => n + 20)}
-          className="btn w-full"
-        >
-          Xem thêm {filtered.length - showCount} sự kiện…
-        </button>
+      {isModalOpen && canEdit && (
+        <CustomEventModal
+          treeId={treeId}
+          isOpen={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          onSuccess={handleModalSuccess}
+          eventToEdit={editingCustomEvent}
+          initialDate={modalInitialDate}
+        />
       )}
-
-      {canEdit && isModalOpen && <CustomEventModal
-        treeId={treeId}
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onSuccess={handleModalSuccess}
-        eventToEdit={editingCustomEvent}
-      />}
     </div>
   );
 }

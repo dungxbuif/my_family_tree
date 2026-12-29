@@ -105,17 +105,18 @@ export const MindmapNode = memo(
 
         <div className="flex items-center gap-2 group relative z-10">
           {/* Expand/Collapse Toggle or spacer */}
-          <div className="size-5 flex items-center justify-center shrink-0 z-10 bg-transparent">
+          <div className="size-7 flex items-center justify-center shrink-0 z-10 bg-transparent">
             {hasChildren && !ctx.hideExpandButtons ? (
               <button
+                type="button"
                 onClick={() => setIsExpanded(!isExpanded)}
-                className="size-5 flex items-center justify-center bg-white hover:bg-amber-50 border border-stone-200 rounded shadow-sm text-stone-500 hover:text-amber-600 focus:outline-none transition-colors"
+                className="relative size-7 flex items-center justify-center bg-white hover:bg-amber-50 border border-stone-200 rounded-lg shadow-sm text-stone-600 hover:text-amber-700 focus:outline-none transition-colors after:content-[''] after:absolute after:-inset-2"
                 aria-label={isExpanded ? "Thu gọn" : "Mở rộng"}
               >
                 {isExpanded ? (
-                  <ChevronDown strokeWidth={2.5} className="w-3.5 h-3.5" />
+                  <ChevronDown strokeWidth={2.5} className="size-4" />
                 ) : (
-                  <ChevronRight strokeWidth={2.5} className="w-3.5 h-3.5" />
+                  <ChevronRight strokeWidth={2.5} className="size-4" />
                 )}
               </button>
             ) : (

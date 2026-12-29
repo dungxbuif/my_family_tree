@@ -1,8 +1,9 @@
 "use client";
 
+import { setMyTreePerson } from "@/app/actions/member";
 import DefaultAvatar from "@/components/DefaultAvatar";
 import RelationshipManager from "@/components/RelationshipManager";
-import { Person } from "@/types";
+import { GalleryItem, Person } from "@/types";
 import {
   calculateAge,
   recordedLifeStatus,
@@ -13,27 +14,51 @@ import {
   getZodiacAnimal,
   getZodiacSign,
 } from "@/utils/dateHelpers";
+import { type KinshipResult } from "@/utils/kinshipHelpers";
 import { motion, Variants } from "framer-motion";
 import {
   Baby,
   Briefcase,
   ChevronDown,
+  GitMerge,
+  Image as ImageIcon,
   Info,
   Leaf,
   MapPin,
+  Navigation,
   Phone,
+  UserCheck,
   UserPlus,
   Users,
 } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { FemaleIcon, MaleIcon } from "@/components/GenderIcons";
+
+function buildGoogleMapsHref(rawUrl?: string | null, fallbackPlace?: string | null): string | null {
+  const trimmed = rawUrl?.trim();
+  if (trimmed) {
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(trimmed)}`;
+  }
+  const place = fallbackPlace?.trim();
+  if (place) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
+  }
+  return null;
+}
 
 interface MemberDetailContentProps {
   person: Person;
   privateData: Record<string, unknown> | null;
   isOwner: boolean;
   canEdit?: boolean;
+  selfPersonId?: string | null;
+  kinshipFromMe?: KinshipResult | null;
+  galleryItems?: GalleryItem[];
+  onSelfPersonChange?: () => void;
 }
 
 export default function MemberDetailContent({
@@ -41,8 +66,40 @@ export default function MemberDetailContent({
   privateData,
   isOwner,
   canEdit = false,
+  selfPersonId = null,
+  kinshipFromMe = null,
+  galleryItems = [],
+  onSelfPersonChange,
 }: MemberDetailContentProps) {
+  const router = useRouter();
   const [isNoteExpanded, setIsNoteExpanded] = useState(false);
+  const [linkingMe, setLinkingMe] = useState(false);
+  const [optimisticMe, setOptimisticMe] = useState<{
+    personId: string;
+    isMe: boolean;
+  } | null>(null);
+
+  const isMe =
+    optimisticMe?.personId === person.id
+      ? optimisticMe.isMe
+      : selfPersonId === person.id;
+
+  const handleToggleMe = async () => {
+    setLinkingMe(true);
+    try {
+      const nextId = isMe ? null : person.id;
+      const res = await setMyTreePerson(nextId, person.tree_id);
+      if (res && "success" in res && res.success) {
+        setOptimisticMe({ personId: person.id, isMe: nextId === person.id });
+        onSelfPersonChange?.();
+        router.refresh();
+      }
+    } finally {
+      setLinkingMe(false);
+    }
+  };
+
+  const burialHref = buildGoogleMapsHref(person.burial_map_url, person.burial_place);
   const [relStats, setRelStats] = useState<{
     biologicalChildren: number;
     maleBiologicalChildren: number;
@@ -202,6 +259,33 @@ export default function MemberDetailContent({
                 </span>
               </p>
             )}
+
+            {/* Inline Kinship from Me + "Đây là tôi" button */}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {kinshipFromMe && !isMe && (
+                <div className="inline-flex items-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs sm:text-sm font-semibold text-amber-900">
+                  <GitMerge className="size-4 shrink-0 text-amber-700" aria-hidden="true" />
+                  <span>
+                    Bạn gọi là <strong>{kinshipFromMe.aCallsB}</strong>
+                    {kinshipFromMe.bCallsA ? ` (xưng ${kinshipFromMe.bCallsA})` : ""}
+                  </span>
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={linkingMe}
+                onClick={handleToggleMe}
+                className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                  isMe
+                    ? "border-primary bg-primary text-white"
+                    : "border-border bg-surface text-stone-700 hover:border-primary hover:text-primary"
+                }`}
+              >
+                <UserCheck className="size-3.5" aria-hidden="true" />
+                {isMe ? "Đây là bạn (Bấm để bỏ)" : "Đánh dấu là tôi"}
+              </button>
+            </div>
 
             <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
               {/* Birth Card */}
@@ -572,6 +656,89 @@ export default function MemberDetailContent({
                   onStatsLoaded={handleStatsLoaded}
                 />
               </div>
+            </motion.section>
+
+            {/* Burial Location / GPS Card for deceased members */}
+            {isDeceased === true && (person.burial_place || person.burial_map_url) && (
+              <motion.section layout variants={itemVariants}>
+                <h2 className="text-base sm:text-lg font-bold text-stone-800 mb-3 flex items-center gap-2">
+                  <MapPin className="size-5 text-amber-600" />
+                  Nơi an nghỉ / Mộ phần
+                </h2>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4 shadow-sm">
+                  <div className="min-w-0">
+                    <p className="text-sm sm:text-base font-semibold text-stone-800">
+                      {person.burial_place || "Đã lưu vị trí trên bản đồ"}
+                    </p>
+                    <p className="mt-0.5 text-xs text-stone-500">
+                      Thuận tiện cho con cháu tìm đường dịp Chạp mã, Thanh minh
+                    </p>
+                  </div>
+                  {burialHref && (
+                    <a
+                      href={burialHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-stone-900 transition-colors"
+                    >
+                      <Navigation className="size-4" aria-hidden="true" />
+                      Chỉ đường Maps
+                    </a>
+                  )}
+                </div>
+              </motion.section>
+            )}
+
+            {/* Member Gallery Timeline */}
+            <motion.section layout variants={itemVariants}>
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <h2 className="text-base sm:text-lg font-bold text-stone-800 flex items-center gap-2">
+                  <ImageIcon className="size-5 text-amber-600" />
+                  Thư viện kỷ niệm ({galleryItems.length})
+                </h2>
+                <Link
+                  href={`/dashboard/gallery?personId=${person.id}`}
+                  className="text-xs font-semibold text-amber-800 hover:underline"
+                >
+                  Mở Thư viện ›
+                </Link>
+              </div>
+              {galleryItems.length > 0 ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {galleryItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className="overflow-hidden rounded-2xl border border-border bg-surface shadow-xs"
+                    >
+                      <div className="relative aspect-[4/3] w-full bg-stone-100">
+                        {item.image_url && (
+                          <Image
+                            unoptimized
+                            src={item.image_url}
+                            alt={item.title}
+                            fill
+                            className="object-cover"
+                          />
+                        )}
+                      </div>
+                      <div className="p-2.5">
+                        <p className="truncate text-xs font-semibold text-stone-800">
+                          {item.title}
+                        </p>
+                        {item.event_date && (
+                          <p className="mt-0.5 text-[11px] text-stone-500">
+                            {String(item.event_date).split("T")[0]}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="rounded-2xl border border-dashed border-border bg-surface p-4 text-center text-xs sm:text-sm text-stone-500">
+                  Chưa có ảnh kỷ niệm nào được gắn với thành viên này.
+                </div>
+              )}
             </motion.section>
           </div>
 

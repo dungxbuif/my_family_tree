@@ -18,7 +18,7 @@
   --background: var(--gp-surface-canvas);
   --foreground: var(--gp-text-primary);
   --page-gutter: clamp(1rem, 3vw, 2rem);
-  --mobile-nav-height: 4.75rem;
+  --mobile-nav-height: 3.75rem;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
@@ -143,6 +143,21 @@ body {
   overflow-x: hidden;
 }
 
+/* Large text accessibility mode for elderly family members */
+html[data-text-scale="large"] {
+  font-size: 118.75%;
+}
+
+@media print {
+  body {
+    background: white !important;
+    color: black !important;
+  }
+  .dashboard-shell {
+    padding-bottom: 0 !important;
+  }
+}
+
 *:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--color-tertiary) 70%, white);
   outline-offset: 3px;
@@ -200,9 +215,35 @@ select {
   cursor: pointer;
 }
 
+select.appearance-none {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
+  background-image: none !important;
+}
+
+select.appearance-none::picker-icon {
+  display: none;
+}
+
 /* Design System Buttons */
-.btn-primary {
-  @apply inline-flex items-center justify-center shrink-0 gap-1.5 px-4 py-4 bg-primary text-surface rounded-xl hover:bg-stone-900 transition-all duration-300 font-medium hover:-translate-y-1 hover:shadow-soft-hover;
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center shrink-0 gap-1.5 px-4 py-4 bg-primary text-surface rounded-xl hover:bg-stone-900 transition-all duration-300 font-medium hover:-translate-y-1 hover:shadow-soft-hover;
+  }
+
+  .btn-amber {
+    @apply inline-flex items-center justify-center shrink-0 gap-1.5 px-3 py-2.5 bg-tertiary text-primary rounded-full transition-all duration-300 font-medium hover:-translate-y-1 hover:shadow-soft-hover;
+  }
+
+  .btn-outline,
+  .btn {
+    @apply inline-flex items-center justify-center shrink-0 gap-1.5 px-4 py-4 bg-transparent text-secondary rounded-xl border border-border hover:bg-neutral transition-all duration-300 font-medium hover:-translate-y-1 hover:shadow-soft-hover;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center shrink-0 gap-1.5 px-4 py-4 bg-secondary text-surface rounded-xl hover:bg-stone-700 transition-all duration-300 font-medium hover:-translate-y-1 hover:shadow-soft-hover;
+  }
 }
 
 @media (hover: none) {
@@ -214,19 +255,6 @@ select {
     transform: none;
     box-shadow: none;
   }
-}
-
-.btn-amber {
-  @apply inline-flex items-center justify-center shrink-0 gap-1.5 px-3 py-2.5 bg-tertiary text-primary rounded-full transition-all duration-300 font-medium hover:-translate-y-1 hover:shadow-soft-hover;
-}
-
-.btn-outline,
-.btn {
-  @apply inline-flex items-center justify-center shrink-0 gap-1.5 px-4 py-4 bg-transparent text-secondary rounded-xl border border-border hover:bg-neutral transition-all duration-300 font-medium hover:-translate-y-1 hover:shadow-soft-hover;
-}
-
-.btn-secondary {
-  @apply inline-flex items-center justify-center shrink-0 gap-1.5 px-4 py-4 bg-secondary text-surface rounded-xl hover:bg-stone-700 transition-all duration-300 font-medium hover:-translate-y-1 hover:shadow-soft-hover;
 }
 
 .badge-error {

@@ -266,24 +266,37 @@ export default function MemberList({
 
   return (
     <>
-      <div className="mb-8 relative">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-surface p-4 sm:p-5 rounded-2xl shadow-sm border border-stone-200/60 transition-all duration-300 relative z-10 w-full">
-          <div className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto flex-1">
-            <div className="relative flex-1 max-w-sm group">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-stone-400 group-focus-within:text-amber-500 transition-colors" />
-              <input
-                type="text"
-                placeholder="Tìm kiếm thành viên..."
-                className="bg-surface text-stone-900 w-full pl-10 pr-4 py-2.5 rounded-xl border border-stone-200/80 shadow-sm placeholder-stone-400 focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 transition-all"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
+      <div className="mb-5 sm:mb-8 relative">
+        <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2.5 sm:gap-4 bg-surface p-3 sm:p-5 rounded-2xl shadow-sm border border-stone-200/60 transition-all duration-300 relative z-10 w-full">
+          <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-4 w-full sm:w-auto flex-1">
+            <div className="flex items-center gap-2 flex-1 sm:max-w-sm">
+              <div className="relative flex-1 group">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-stone-400 group-focus-within:text-amber-500 transition-colors" />
+                <input
+                  type="text"
+                  placeholder="Tìm kiếm thành viên..."
+                  className="bg-surface text-stone-900 w-full min-h-11 pl-10 pr-3 py-2 rounded-xl border border-stone-200/80 shadow-sm placeholder-stone-400 focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 transition-all"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => setShowCreateMember(true)}
+                  aria-label="Thêm thành viên"
+                  className="sm:hidden inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-surface shadow-sm transition-colors hover:bg-stone-900"
+                >
+                  <Plus className="size-5" strokeWidth={2.5} />
+                </button>
+              )}
             </div>
-            <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 w-full sm:w-auto items-center">
+            <div className="grid grid-cols-2 sm:flex sm:flex-row gap-2 sm:gap-3 w-full sm:w-auto items-center">
               <div className="relative w-full sm:w-auto">
                 <Filter className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-stone-400 pointer-events-none" />
                 <select
-                  className="appearance-none bg-surface text-stone-700 w-full sm:w-40 pl-9 pr-8 py-2.5 rounded-xl border border-stone-200/80 shadow-sm focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 hover:border-amber-300 font-medium text-sm transition-all focus:bg-white"
+                  aria-label="Lọc thành viên"
+                  className="bg-surface text-stone-700 w-full h-11 sm:w-40 pl-9 pr-3 py-2 rounded-xl border border-stone-200/80 shadow-sm focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 hover:border-amber-300 font-medium text-sm transition-all focus:bg-white truncate"
                   value={filterOption}
                   onChange={(e) => setFilterOption(e.target.value)}
                 >
@@ -295,27 +308,13 @@ export default function MemberList({
                   <option value="deceased">Đã mất</option>
                   <option value="first_child">Con trưởng</option>
                 </select>
-                <div className="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
-                  <svg
-                    className="size-4 text-stone-400"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M19 9l-7 7-7-7"
-                    ></path>
-                  </svg>
-                </div>
               </div>
 
               <div className="relative w-full sm:w-auto">
                 <ArrowUpDown className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-stone-400 pointer-events-none" />
                 <select
-                  className="appearance-none bg-surface text-stone-700 w-full sm:w-52 pl-9 pr-8 py-2.5 rounded-xl border border-stone-200/80 shadow-sm focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 hover:border-amber-300 font-medium text-sm transition-all focus:bg-white"
+                  aria-label="Sắp xếp thành viên"
+                  className="bg-surface text-stone-700 w-full h-11 sm:w-52 pl-9 pr-3 py-2 rounded-xl border border-stone-200/80 shadow-sm focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-500/20 hover:border-amber-300 font-medium text-sm transition-all focus:bg-white truncate"
                   value={sortOption}
                   onChange={(e) => setSortOption(e.target.value)}
                 >
@@ -330,39 +329,26 @@ export default function MemberList({
                     Theo thế hệ (Giảm dần)
                   </option>
                 </select>
-                <div className="absolute inset-y-0 right-0 flex items-center px-2 pointer-events-none">
-                  <svg
-                    className="size-4 text-stone-400"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M19 9l-7 7-7-7"
-                    ></path>
-                  </svg>
-                </div>
               </div>
             </div>
           </div>
           {canEdit && (
-            <button
-              onClick={() => setShowCreateMember(true)}
-              className="btn-primary"
-            >
-              <Plus className="size-4" strokeWidth={2.5} />
-              Thêm thành viên
-            </button>
+            <div className="hidden sm:block shrink-0">
+              <button
+                onClick={() => setShowCreateMember(true)}
+                className="btn-primary"
+              >
+                <Plus className="size-4" strokeWidth={2.5} />
+                Thêm thành viên
+              </button>
+            </div>
           )}
         </div>
       </div>
 
       {sortedPersons.length > 0 ? (
         sortOption.includes("generation") ? (
-          <div className="space-y-12">
+          <div className="space-y-6 sm:space-y-12">
             {Object.entries(
               sortedPersons.reduce(
                 (acc, person) => {
@@ -399,12 +385,12 @@ export default function MemberList({
                       </h3>
                       <div className="h-px flex-1 bg-stone-200"></div>
                     </div>
-                    <div className="space-y-12">
+                    <div className="space-y-5 sm:space-y-12">
                       {Array.from(familiesMap.values()).map(
                         (famPersons, idx) => (
                           <div
                             key={idx}
-                            className="relative bg-white border border-stone-300 rounded-[2.5rem] p-5 sm:p-8 shadow-sm"
+                            className="relative bg-white border border-stone-300 rounded-2xl sm:rounded-[2.5rem] p-3.5 sm:p-8 shadow-sm"
                           >
                             {(() => {
                               const firstBloodline =
